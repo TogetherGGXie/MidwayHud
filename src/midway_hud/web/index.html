@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MidwayHud · 迷乱奇境实时攻略</title>
+<style>
+  :root{--bg:#14100c;--panel:#211a13;--line:#3a2f22;--text:#f0e6d6;--muted:#b8a888;
+        --gold:#e8b64c;--green:#7fc97f;--red:#e06c5a;--blue:#6aa8d8}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-size:15px}
+  header{display:flex;gap:16px;align-items:center;padding:12px 18px;
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  header h1{font-size:19px;margin:0;color:var(--gold)}
+  .badge{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted)}
+  .badge.on{color:var(--green);border-color:var(--green)}
+  main{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;padding:14px}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  h2{font-size:16px;margin:0 0 10px;color:var(--gold)}
+  .rec{border-top:1px dashed var(--line);padding:8px 0}
+  .rec:first-of-type{border-top:none}
+  .rec .name{font-weight:600} .score{color:var(--gold);float:right}
+  .reasons{color:var(--muted);font-size:13px;margin-top:2px}
+  .pick{outline:1px solid var(--gold);border-radius:8px;padding:8px}
+  label{display:block;color:var(--muted);font-size:13px;margin:8px 0 3px}
+  input,select{width:100%;padding:7px;background:#171208;color:var(--text);
+    border:1px solid var(--line);border-radius:8px}
+  button{background:#3a2c17;color:var(--gold);border:1px solid var(--gold);
+    border-radius:8px;padding:7px 14px;cursor:pointer;margin:6px 6px 0 0}
+  button:hover{background:#4a3820}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .cell{aspect-ratio:1;border:1px solid var(--line);border-radius:8px;display:flex;
+    align-items:center;justify-content:center;cursor:pointer;font-size:12px;text-align:center;
+    background:#171208;padding:2px}
+  .cell.heart{background:#5a1f18;color:#ffb3a3}.cell.tome{background:#1d3350;color:#a8cdf0}
+  .cell.gold500{background:#57430f;color:#ffd97a}.cell.gold150{background:#2c2410;color:#cbb26a}
+  .cell.opened{opacity:.35}.cell.sel{outline:2px solid var(--gold)}
+  .warn{color:var(--red);font-size:13px}.note{color:var(--muted);font-size:13px}
+  a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header>
+  <h1>MidwayHud</h1>
+  <span class="badge" id="screenBadge">屏幕识别未启动</span>
+  <span class="badge" id="sceneBadge">场景 —</span>
+  <span class="badge" id="heroBadge">未识别英雄</span>
+  <span class="badge" id="goldBadge">金币 —</span>
+  <span class="badge" id="dataBadge">数据 —</span>
+  <span style="flex:1"></span>
+  <a href="https://midwaymadness.org/zh/best-heroes" target="_blank">英雄梯度↗</a>
+  <a href="https://midwaymadness.org/zh/run-advisor" target="_blank">局内助手↗</a>
+  <a href="https://midwaymadness.org/zh/shuffle-helper" target="_blank">洗牌追踪器↗</a>
+</header>
+<main>
+  <section>
+    <h2>下一步装备（看到就买）</h2>
+    <div id="owned" class="note"></div>
+    <div id="items"></div>
+    <h2 style="margin-top:16px">强化优先级</h2>
+    <div id="augments"></div>
+    <div id="gaps" class="warn"></div>
+  </section>
+
+  <section>
+    <h2>纪念品三选一</h2>
+    <div class="note">屏幕识别自动填入三选一候选；认错/未认清时在这里手动修正（支持中英文搜索）。</div>
+    <label>候选 1</label><input id="cand1" list="souvenirList" placeholder="输入纪念品名">
+    <label>候选 2</label><input id="cand2" list="souvenirList">
+    <label>候选 3</label><input id="cand3" list="souvenirList">
+    <datalist id="souvenirList"></datalist>
+    <button onclick="submitCandidates()">对比推荐</button>
+    <div id="souvenirs"></div>
+    <label>已拥有纪念品（逗号分隔）</label>
+    <input id="ownedSouvenirs" placeholder="如：训练瞄准镜, 弹鼓">
+    <button onclick="submitOwned()">保存已拥有</button>
+  </section>
+
+  <section>
+    <h2>局势补录</h2>
+    <div class="row">
+      <div><label>英雄（手动修正，优先于识别）</label><select id="heroSel"></select></div>
+      <div><label>金币（手动）</label><input id="goldInput" type="number" min="0"></div>
+      <div><label>难度 1-6</label><input id="difficulty" type="number" min="0" max="6"></div>
+      <div><label>章节 1-3</label><input id="chapter" type="number" min="0" max="3"></div>
+      <div><label>剩余生命</label><input id="lives" type="number" min="-1"></div>
+      <div><label>商店当前货架（逗号分隔）</label><input id="shopOffers"></div>
+    </div>
+    <button onclick="submitSituation()">更新局势</button>
+    <button onclick="resetRun()">新一局重置</button>
+    <div class="note" style="margin-top:10px">
+      纯屏幕识别：游戏用无边框窗口。ROI 为待实机校准初始值，
+      模板库需先填充——校准流程见 README
+      （<code>--capture-sample</code> 存图 → <code>--extract-template</code> 裁图标
+      → <code>--recognize-image</code> 验证）。
+    </div>
+    <h2 style="margin-top:16px">识别状态</h2>
+    <div id="recognition" class="note">等待识别…</div>
+  </section>
+
+  <section>
+    <h2>神秘洗牌（开箱子）</h2>
+    <div id="shuffleStatus" class="note">检测中…</div>
+    <button onclick="shuffleAction('launch')">启动开源追踪器</button>
+    <button onclick="shuffleAction('stop')">停止</button>
+    <button onclick="window.open('https://github.com/wilfredting/midway-shuffle-helper/releases')">下载追踪器↗</button>
+    <div class="note" style="margin:8px 0">手动棋盘兜底：点格子循环标记
+      未知→爱心→书→500→150；洗牌时先点一格再点另一格交换（开「交换模式」）。</div>
+    <label><input type="checkbox" id="swapMode" style="width:auto"> 交换模式</label>
+    <div class="board" id="board"></div>
+    <div id="boardProblems" class="warn"></div>
+    <div id="boardRecs" class="note"></div>
+    <button onclick="boardReset()">重置棋盘</button>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
+  headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  return r.json();}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function recHtml(list,nameKey){if(!list.length)return '<div class="note">暂无（先识别/选择英雄）</div>';
+  return list.map(r=>`<div class="rec ${r.pick?'pick':''}"><span class="score">${r.score}</span>
+   <span class="name">${r.pick?'★ ':''}${esc(r[nameKey])}</span>
+   <div class="reasons">${(r.reasons||[]).map(esc).join('；')}</div></div>`).join('')}
+let boardCells=[],boardOpened=[],swapFirst=null;
+const cycle=['unknown','heart','tome','gold500','gold150'];
+const labels={heart:'爱心',tome:'书',gold500:'500',gold150:'150',unknown:'?'};
+function renderBoard(data){boardCells=data.cells;boardOpened=data.opened;
+  $('board').innerHTML=data.cells.map((c,i)=>
+   `<div class="cell ${c} ${data.opened[i]?'opened':''}" onclick="cellClick(${i})">${labels[c]}<br>${'ABCDEF'[i%6]}${Math.floor(i/6)+1}</div>`).join('');
+  $('boardProblems').textContent=(data.problems||[]).join('；');
+  $('boardRecs').innerHTML='推荐开箱顺序：'+(data.recommendations||[]).slice(0,12)
+    .map(r=>`${r.coord}(${r.label})`).join(' → ');}
+async function cellClick(i){
+  if($('swapMode').checked){
+    if(swapFirst===null){swapFirst=i;document.querySelectorAll('.cell')[i].classList.add('sel');return;}
+    const d=await api('/api/board/swap',{a:swapFirst,b:i});swapFirst=null;renderBoard(d);return;}
+  const next=cycle[(cycle.indexOf(boardCells[i])+1)%cycle.length];
+  renderBoard(await api('/api/board/mark',{index:i,reward:next}));}
+async function boardReset(){renderBoard(await api('/api/board/reset',{}));}
+async function shuffleAction(a){const d=await api('/api/shuffle/'+a,{});
+  alert(d.message+(d.releases?'\n下载：'+d.releases:''));refresh();}
+async function submitCandidates(){const c=[$('cand1').value,$('cand2').value,$('cand3').value].filter(Boolean);
+  await api('/api/manual',{souvenir_candidates:c});refresh();}
+async function submitOwned(){const v=$('ownedSouvenirs').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+  await api('/api/manual',{owned_souvenirs:v});refresh();}
+async function submitSituation(){const patch={manual_hero_id:$('heroSel').value,
+  difficulty:+$('difficulty').value||0,chapter:+$('chapter').value||0,
+  lives:$('lives').value===''?-1:+$('lives').value,
+  shop_offers:$('shopOffers').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean)};
+  if($('goldInput').value!=='')patch.gold=+$('goldInput').value;
+  await api('/api/manual',patch);refresh();}
+async function resetRun(){await api('/api/reset',{});refresh();}
+async function refresh(){
+  const d=await api('/api/state');const s=d.state,r=d.recommendations;
+  const scr=d.screen||{},rec=s.recognition||{};
+  $('screenBadge').textContent=scr.running?`屏幕采集中 · ${scr.frames} 帧`:'屏幕采集未启动';
+  $('screenBadge').className='badge'+(scr.running?' on':'');
+  $('sceneBadge').textContent=`场景 ${s.scene||'unknown'} · 置信度 ${rec.scene_confidence??'—'}`;
+  $('recognition').innerHTML=
+    `模板计数：${esc(JSON.stringify(scr.templates||{}))}<br>`+
+    `未知项：${esc((rec.unknowns||[]).join('、')||'无')}<br>`+
+    `置信度：${esc(Object.entries(rec.confidences||{}).map(([k,v])=>k+'='+v).join(' '))}`+
+    (scr.last_error?`<br><span class="warn">${esc(scr.last_error)}</span>`:'');
+  $('heroBadge').textContent=r.hero?`${r.hero.name_zh} · ${r.hero.tier} · Lv${s.hero_level||'?'}`:'未识别英雄';
+  $('goldBadge').textContent='金币 '+s.gold;
+  $('dataBadge').textContent=`数据 ${r.data_patch} · ${r.data_generated_at}`;
+  $('owned').textContent='已拥有：'+(r.owned_items.join('、')||'无');
+  $('items').innerHTML=recHtml(r.items,'name');
+  $('augments').innerHTML=recHtml(r.augments,'ability');
+  $('souvenirs').innerHTML=recHtml(r.souvenirs,'name');
+  $('gaps').textContent=(r.team_gaps||[]).join('；');
+  const sh=d.shuffle;
+  $('shuffleStatus').innerHTML=(sh.installed?`已找到追踪器：${esc(sh.exe)}`:'未找到追踪器（点下方下载，解压后在配置中填路径）')
+    +(sh.running?' · 运行中':'')+`<br>${esc(sh.warning)}`;
+  renderBoard(d.board);
+}
+async function init(){
+  const meta=await api('/api/meta');
+  $('heroSel').innerHTML='<option value="">（跟随屏幕识别）</option>'+meta.heroes
+    .map(h=>`<option value="${h.id}">${h.name_zh} · ${h.tier}</option>`).join('');
+  $('souvenirList').innerHTML=meta.souvenirs.map(s=>`<option value="${esc(s)}">`).join('');
+  refresh();setInterval(refresh,2000);
+}
+init();
+</script>
+</body>
+</html>

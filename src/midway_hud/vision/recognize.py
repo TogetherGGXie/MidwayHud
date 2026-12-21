@@ -1,0 +1,220 @@
+"""识别管线：frame -> Observation，以及多帧投票时序滤波。
+
+场景互斥判定顺序：锚点模板（若有）+ 内容匹配计数 + 面板特征
+启发式综合打分，取最高分；都不达标标 unknown，不猜。底部 HUD
+（英雄/装备栏/金币）在多数场景常驻，始终识别。
+"""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+
+from .frame import Frame
+from .layout import (AUGMENT_SLOTS, INVENTORY_SLOTS, SHOP_SLOTS,
+                     SOUVENIR_SLOTS, ROI, build_layout)
+from .templates import MatchResult, TemplateLibrary, is_blank
+
+SCENES = ("combat", "shop", "souvenir", "augment", "unknown")
+GOLD_CELLS = 6  # 金币区按 6 位等分逐位识别（待实机校准）
+
+
+@dataclass
+class Observation:
+    scene: str = "unknown"
+    scene_confidence: float = 0.0
+    shop_items: list = field(default_factory=list)        # list[str|None]
+    souvenir_candidates: list = field(default_factory=list)
+    inventory: list = field(default_factory=list)         # list[str|None] x9
+    gold: int | None = None
+    hero: str | None = None
+    confidences: dict = field(default_factory=dict)
+    unknowns: list = field(default_factory=list)
+    at: float = 0.0
+
+    def to_dict(self) -> dict:
+        return {
+            "scene": self.scene,
+            "scene_confidence": round(self.scene_confidence, 3),
+            "shop_items": self.shop_items,
+            "souvenir_candidates": self.souvenir_candidates,
+            "inventory": self.inventory,
+            "gold": self.gold,
+            "hero": self.hero,
+            "confidences": {k: round(v, 3) for k, v in self.confidences.items()},
+            "unknowns": self.unknowns,
+            "at": self.at,
+        }
+
+
+class Recognizer:
+    def __init__(self, library: TemplateLibrary,
+                 layout: dict[str, ROI] | None = None):
+        self.library = library
+        self.layout = layout or build_layout()
+
+    def _match_slots(self, frame: Frame, slots: list[str], category: str,
+                     obs: Observation, label: str) -> list[MatchResult]:
+        results = []
+        for slot in slots:
+            roi = self.layout[slot]
+            result = self.library.match(category, roi.crop(frame))
+            results.append(result)
+            obs.confidences[slot] = result.confidence
+            if not result.known and not result.blank:
+                obs.unknowns.append(f"{label}:{slot}")
+        return results
+
+    def _anchor_score(self, frame: Frame, scene: str) -> float:
+        """锚点模板相似度；无该锚点模板时返回 0。"""
+        if scene not in self.library.templates.get("anchors", {}):
+            return 0.0
+        roi = self.layout.get(f"{scene}_anchor")
+        if roi is None:
+            return 0.0
+        result = self.library.match("anchors", roi.crop(frame),
+                                    candidates=[scene])
+        return result.confidence
+
+    def _panel_feature(self, frame: Frame, scene: str) -> float:
+        """无锚点模板时的弱启发式：面板区非纯色且偏暗（游戏面板特征）。
+
+        只作辅助分，单独不足以判定场景；真实界面需锚点模板校准。
+        """
+        roi = self.layout.get(f"{scene}_panel")
+        if roi is None:
+            return 0.0
+        mean, std = roi.crop(frame).stats()
+        if std < 8:
+            return 0.0
+        return 0.25 if mean < 110 else 0.1
+
+    def recognize(self, frame: Frame) -> Observation:
+        obs = Observation(at=time.time())
+        lib = self.library
+
+        # 底部 HUD：英雄 / 装备栏 / 金币
+        hero_result = lib.match("heroes",
+                                self.layout["hero_portrait"].crop(frame))
+        obs.hero = hero_result.name
+        obs.confidences["hero_portrait"] = hero_result.confidence
+        if not hero_result.known and not hero_result.blank:
+            obs.unknowns.append("hero")
+        inv_results = self._match_slots(frame, INVENTORY_SLOTS, "items",
+                                        obs, "inventory")
+        obs.inventory = [r.name for r in inv_results]
+        obs.gold = self._recognize_gold(frame, obs)
+
+        # 内容匹配（场景判定依据 + 场景内才采纳）
+        shop_results = self._match_slots(frame, SHOP_SLOTS, "items",
+                                         obs, "shop")
+        souvenir_results = self._match_slots(frame, SOUVENIR_SLOTS,
+                                             "souvenirs", obs, "souvenir")
+        shop_known = sum(1 for r in shop_results if r.known)
+        souvenir_known = sum(1 for r in souvenir_results if r.known)
+
+        scores = {
+            "shop": max(self._anchor_score(frame, "shop"),
+                        min(1.0, shop_known / 3) if shop_known >= 2 else 0.0,
+                        self._panel_feature(frame, "shop")
+                        if shop_known >= 1 else 0.0),
+            "souvenir": max(self._anchor_score(frame, "souvenir"),
+                            0.9 if souvenir_known >= 2 else 0.0),
+            "augment": self._anchor_score(frame, "augment"),
+            "combat": max(self._anchor_score(frame, "combat"),
+                          0.6 if hero_result.known else 0.0),
+        }
+        # 纪念品与强化共用卡片区：锚点分决定，内容命中只支持纪念品
+        best_scene = max(scores, key=lambda s: scores[s])
+        best_score = scores[best_scene]
+        second = sorted(scores.values(), reverse=True)[1]
+        if best_score < 0.5 or best_score - second < 0.05:
+            obs.scene = "unknown"
+            obs.scene_confidence = best_score
+        else:
+            obs.scene = best_scene
+            obs.scene_confidence = best_score
+        obs.confidences["scene"] = obs.scene_confidence
+
+        if obs.scene == "shop":
+            obs.shop_items = [r.name for r in shop_results if not r.blank]
+        elif obs.scene == "souvenir":
+            obs.souvenir_candidates = [r.name for r in souvenir_results]
+        # 非对应场景的槽位未知不算未知项，避免仪表盘刷屏
+        if obs.scene != "shop":
+            obs.unknowns = [u for u in obs.unknowns
+                            if not u.startswith("shop:")]
+        if obs.scene != "souvenir":
+            obs.unknowns = [u for u in obs.unknowns
+                            if not u.startswith("souvenir:")]
+        if not lib.templates.get("items"):
+            obs.unknowns.append("templates:items 为空")
+        if not lib.templates.get("souvenirs"):
+            obs.unknowns.append("templates:souvenirs 为空")
+        if not lib.templates.get("heroes"):
+            obs.unknowns.append("templates:heroes 为空")
+        if not lib.templates.get("digits"):
+            obs.unknowns.append("templates:digits 为空，金币未知")
+        return obs
+
+    def _recognize_gold(self, frame: Frame, obs: Observation) -> int | None:
+        if not self.library.templates.get("digits"):
+            return None  # 无数字模板明确未知，不猜
+        x, y, w, h = self.layout["gold"].to_pixels(frame)
+        cell_w = max(1, w // GOLD_CELLS)
+        digits: list[str] = []
+        confidences = []
+        for i in range(GOLD_CELLS):
+            cell = frame.crop(x + i * cell_w, y, cell_w, h)
+            if is_blank(cell):
+                if digits:
+                    digits.append("?")  # 数字中间出现空位 = 识别不可靠
+                continue
+            result = self.library.match("digits", cell)
+            confidences.append(result.confidence)
+            digits.append(result.name if result.known else "?")
+        obs.confidences["gold"] = min(confidences) if confidences else 0.0
+        if not digits or "?" in digits:
+            obs.unknowns.append("gold")
+            return None
+        return int("".join(digits))
+
+
+class ObservationFilter:
+    """多帧投票：同一字段连续 required 帧一致才提交。
+
+    防动画/悬停遮挡的单帧误认污染状态。提交后字段保持，
+    直到新值同样连续 required 帧出现。
+    """
+
+    FIELDS = ("scene", "hero", "gold", "inventory", "shop_items",
+              "souvenir_candidates")
+
+    def __init__(self, required: int = 3):
+        self.required = max(1, required)
+        self._pending: dict[str, tuple] = {}
+        self.committed: dict[str, object] = {}
+
+    def apply(self, obs: Observation) -> dict:
+        """喂一帧观察，返回本次新提交的字段补丁（可能为空）。"""
+        values = {
+            "scene": obs.scene,
+            "hero": obs.hero,
+            "gold": obs.gold,
+            "inventory": tuple(obs.inventory),
+            "shop_items": tuple(obs.shop_items),
+            "souvenir_candidates": tuple(obs.souvenir_candidates),
+        }
+        patch: dict = {}
+        for name, value in values.items():
+            if value is None or value == () or value == "unknown":
+                # 未知不投票、不覆盖已提交值（场景 unknown 除外需保持）
+                if name == "scene" and value == "unknown":
+                    self._pending.pop(name, None)
+                continue
+            pending_value, count = self._pending.get(name, (None, 0))
+            count = count + 1 if pending_value == value else 1
+            self._pending[name] = (value, count)
+            if count >= self.required and self.committed.get(name) != value:
+                self.committed[name] = value
+                patch[name] = list(value) if isinstance(value, tuple) else value
+        return patch
