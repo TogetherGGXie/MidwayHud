@@ -1,0 +1,2151 @@
+{
+ "schema": 1,
+ "patch": "7.42a",
+ "generated_at": "2026-12-21",
+ "source": "MidwayHud initial calibration (see docs/DATA_SOURCES.md)",
+ "heroes": [
+  {
+   "id": "npc_dota_hero_legion_commander",
+   "name_zh": "军团指挥官",
+   "name_en": "Legion Commander",
+   "archetype": "frontline",
+   "roles": [
+    "前排承伤",
+    "辅助续航"
+   ],
+   "tier": "S+",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "瑞斯图尔的奉献",
+      "强袭胸甲",
+      "莫尔迪基安的护足",
+      "阿哈利姆神杖",
+      "撒旦之邪力",
+      "代达罗斯之殇"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "石堂城护手",
+    "指挥官号角"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_sniper",
+   "name_zh": "狙击手",
+   "name_en": "Sniper",
+   "archetype": "physical_carry",
+   "roles": [
+    "首领输出",
+    "清波输出"
+   ],
+   "tier": "S+",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "怪蛇之息",
+      "雷神之锤",
+      "蝴蝶",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "训练瞄准镜",
+    "弹鼓"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_muerta",
+   "name_zh": "琼英碧灵",
+   "name_en": "Muerta",
+   "archetype": "physical_carry",
+   "roles": [
+    "首领输出",
+    "清波输出"
+   ],
+   "tier": "S+",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "雷神之锤",
+      "怪蛇之息",
+      "蝴蝶",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "帷行者罩袍",
+    "神枪手燧发枪"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_snapfire",
+   "name_zh": "电炎绝手",
+   "name_en": "Snapfire",
+   "archetype": "hybrid",
+   "roles": [
+    "清波输出",
+    "首领输出"
+   ],
+   "tier": "S+",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "散慧对剑",
+      "阿哈利姆神杖",
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "法术棱镜",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "散弹发射器",
+    "龙焰弹"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_troll_warlord",
+   "name_zh": "巨魔战将",
+   "name_en": "Troll Warlord",
+   "archetype": "physical_carry",
+   "roles": [
+    "首领输出",
+    "前排承伤"
+   ],
+   "tier": "S+",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "撒旦之邪力",
+      "散夜对剑",
+      "瑞斯图尔的奉献",
+      "代达罗斯之殇",
+      "蝴蝶",
+      "守卫之眼"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "Nothl Spear",
+    "催眠盐"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_mars",
+   "name_zh": "玛尔斯",
+   "name_en": "Mars",
+   "archetype": "frontline",
+   "roles": [
+    "前排承伤",
+    "辅助续航"
+   ],
+   "tier": "S",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "瑞斯图尔的奉献",
+      "强袭胸甲",
+      "莫尔迪基安的护足",
+      "阿哈利姆神杖",
+      "撒旦之邪力",
+      "希瓦的守护"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "斗兽场",
+    "军团战旗"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_axe",
+   "name_zh": "斧王",
+   "name_en": "Axe",
+   "archetype": "frontline",
+   "roles": [
+    "前排承伤",
+    "辅助续航"
+   ],
+   "tier": "S",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "瑞斯图尔的奉献",
+      "强袭胸甲",
+      "莫尔迪基安的护足",
+      "阿哈利姆神杖",
+      "撒旦之邪力",
+      "希瓦的守护"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "狂转旋翼",
+    "浴血战旗"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_gyrocopter",
+   "name_zh": "矮人直升机",
+   "name_en": "Gyrocopter",
+   "archetype": "physical_carry",
+   "roles": [
+    "清波输出",
+    "首领输出"
+   ],
+   "tier": "S",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "雷神之锤",
+      "怪蛇之息",
+      "代达罗斯之殇",
+      "蝴蝶",
+      "弩炮"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "僚机徽章",
+    "凝固汽油弹阵"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_lina",
+   "name_zh": "莉娜",
+   "name_en": "Lina",
+   "archetype": "magic_carry",
+   "roles": [
+    "首领输出"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "雷神之锤",
+      "慧夜对剑",
+      "代达罗斯之殇",
+      "阿哈利姆神杖",
+      "玲珑心",
+      "怪蛇之息"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "Splintered Bolt",
+    "龙翼"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_windrunner",
+   "name_zh": "风行者",
+   "name_en": "Windranger",
+   "archetype": "physical_carry",
+   "roles": [
+    "首领输出"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "雷神之锤",
+      "怪蛇之息",
+      "蝴蝶",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "刃羽飞镖",
+    "散射棱镜"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_marci",
+   "name_zh": "玛西",
+   "name_en": "Marci",
+   "archetype": "frontline",
+   "roles": [
+    "前排承伤",
+    "辅助续航"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "瑞斯图尔的奉献",
+      "强袭胸甲",
+      "莫尔迪基安的护足",
+      "阿哈利姆神杖",
+      "撒旦之邪力",
+      "希瓦的守护"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "Tempest Wraps",
+    "皇家护卫绶带"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_hoodwink",
+   "name_zh": "森海飞霞",
+   "name_en": "Hoodwink",
+   "archetype": "physical_carry",
+   "roles": [
+    "清波输出"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "雷神之锤",
+      "怪蛇之息",
+      "蝴蝶",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "种子连发器",
+    "松针蒺藜"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_arc_warden",
+   "name_zh": "天穹守望者",
+   "name_en": "Arc Warden",
+   "archetype": "physical_carry",
+   "roles": [
+    "首领输出",
+    "前排承伤"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "雷神之锤",
+      "怪蛇之息",
+      "蝴蝶",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "爆焰幽魂",
+    "双层气泡"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_kez",
+   "name_zh": "凯",
+   "name_en": "Kez",
+   "archetype": "physical_carry",
+   "roles": [
+    "首领输出",
+    "前排承伤"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "雷神之锤",
+      "怪蛇之息",
+      "蝴蝶",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "共鸣打刀",
+    "尤涅若的武士刀"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_kunkka",
+   "name_zh": "昆卡",
+   "name_en": "Kunkka",
+   "archetype": "hybrid",
+   "roles": [
+    "清波输出",
+    "前排承伤"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "散慧对剑",
+      "阿哈利姆神杖",
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "法术棱镜",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "船长舵轮",
+    "克拉狄什弯刀"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_dawnbreaker",
+   "name_zh": "破晓辰星",
+   "name_en": "Dawnbreaker",
+   "archetype": "frontline",
+   "roles": [
+    "前排承伤",
+    "辅助续航"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "瑞斯图尔的奉献",
+      "强袭胸甲",
+      "莫尔迪基安的护足",
+      "阿哈利姆神杖",
+      "撒旦之邪力",
+      "希瓦的守护"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "向阳重甲",
+    "太阳能电池"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_largo",
+   "name_zh": "朗戈",
+   "name_en": "Largo",
+   "archetype": "support",
+   "roles": [
+    "辅助续航"
+   ],
+   "tier": "A",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "阿哈利姆神杖",
+      "卫士胫甲",
+      "玲珑心",
+      "瑞斯图尔的奉献",
+      "散慧对剑",
+      "法术棱镜"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "踏拍节拍器",
+    "幼蛙脚蹼"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_ursa",
+   "name_zh": "熊战士",
+   "name_en": "Ursa",
+   "archetype": "physical_carry",
+   "roles": [
+    "首领输出",
+    "前排承伤"
+   ],
+   "tier": "B",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "雷神之锤",
+      "怪蛇之息",
+      "蝴蝶",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "Rampage Paws",
+    "熊斥候腰带"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_venomancer",
+   "name_zh": "剧毒术士",
+   "name_en": "Venomancer",
+   "archetype": "magic_carry",
+   "roles": [
+    "清波输出",
+    "辅助续航"
+   ],
+   "tier": "B",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "玲珑心",
+      "阿哈利姆神杖",
+      "法术棱镜",
+      "散慧对剑",
+      "永恒遗物",
+      "风之杖"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "怨血腺体",
+    "蛇纹挂坠"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_mirana",
+   "name_zh": "米拉娜",
+   "name_en": "Mirana",
+   "archetype": "physical_carry",
+   "roles": [
+    "首领输出"
+   ],
+   "tier": "B",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "雷神之锤",
+      "怪蛇之息",
+      "蝴蝶",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "日耀箭袋",
+    "踏月鞍"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_shredder",
+   "name_zh": "伐木机",
+   "name_en": "Timbersaw",
+   "archetype": "frontline",
+   "roles": [
+    "前排承伤",
+    "清波输出"
+   ],
+   "tier": "B",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "瑞斯图尔的奉献",
+      "强袭胸甲",
+      "莫尔迪基安的护足",
+      "阿哈利姆神杖",
+      "撒旦之邪力",
+      "希瓦的守护"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "倒刺胸甲",
+    "扭曲锯刃"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_dazzle",
+   "name_zh": "戴泽",
+   "name_en": "Dazzle",
+   "archetype": "support",
+   "roles": [
+    "辅助续航"
+   ],
+   "tier": "B",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "卫士胫甲",
+      "玲珑心",
+      "阿哈利姆神杖",
+      "风之杖",
+      "法术棱镜",
+      "散慧对剑"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "妖术兰花",
+    "德尊护符"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_void_spirit",
+   "name_zh": "虚无之灵",
+   "name_en": "Void Spirit",
+   "archetype": "hybrid",
+   "roles": [
+    "清波输出",
+    "前排承伤"
+   ],
+   "tier": "B",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "散慧对剑",
+      "阿哈利姆神杖",
+      "艾莫克之鞋",
+      "代达罗斯之殇",
+      "法术棱镜",
+      "撒旦之邪力"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "次元之刃",
+    "以太回响"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_keeper_of_the_light",
+   "name_zh": "光之守卫",
+   "name_en": "Keeper of the Light",
+   "archetype": "support",
+   "roles": [
+    "辅助续航",
+    "清波输出"
+   ],
+   "tier": "B",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "卫士胫甲",
+      "玲珑心",
+      "阿哈利姆神杖",
+      "风之杖",
+      "法术棱镜",
+      "散慧对剑"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "巫师之杖",
+    "天界鞍具"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_oracle",
+   "name_zh": "神谕者",
+   "name_en": "Oracle",
+   "archetype": "support",
+   "roles": [
+    "辅助续航"
+   ],
+   "tier": "C",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "卫士胫甲",
+      "玲珑心",
+      "阿哈利姆神杖",
+      "风之杖",
+      "法术棱镜",
+      "散慧对剑"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "假先知的手稿",
+    "炘之火"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_dark_seer",
+   "name_zh": "黑暗贤者",
+   "name_en": "Dark Seer",
+   "archetype": "frontline",
+   "roles": [
+    "前排承伤",
+    "辅助续航"
+   ],
+   "tier": "C",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "瑞斯图尔的奉献",
+      "强袭胸甲",
+      "莫尔迪基安的护足",
+      "阿哈利姆神杖",
+      "撒旦之邪力",
+      "希瓦的守护"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "袖珍镜",
+    "依什卡菲尔的万花筒"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_spirit_breaker",
+   "name_zh": "裂魂人",
+   "name_en": "Spirit Breaker",
+   "archetype": "frontline",
+   "roles": [
+    "前排承伤",
+    "清波输出"
+   ],
+   "tier": "C",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "瑞斯图尔的奉献",
+      "强袭胸甲",
+      "莫尔迪基安的护足",
+      "阿哈利姆神杖",
+      "撒旦之邪力",
+      "希瓦的守护"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "狂奔哨",
+    "帝王礼装"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_crystal_maiden",
+   "name_zh": "水晶室女",
+   "name_en": "Crystal Maiden",
+   "archetype": "support",
+   "roles": [
+    "辅助续航",
+    "清波输出"
+   ],
+   "tier": "C",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "卫士胫甲",
+      "玲珑心",
+      "阿哈利姆神杖",
+      "风之杖",
+      "法术棱镜",
+      "散慧对剑"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "极地大衣",
+    "迷你冰屋"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_bex",
+   "name_zh": "贝格至友",
+   "name_en": "Bex & Bogg",
+   "archetype": "support",
+   "roles": [
+    "清波输出",
+    "辅助续航"
+   ],
+   "tier": "C",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "卫士胫甲",
+      "玲珑心",
+      "阿哈利姆神杖",
+      "风之杖",
+      "法术棱镜",
+      "散慧对剑"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "肿胀胆囊",
+    "饕餮宝珠"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_invoker",
+   "name_zh": "祈求者",
+   "name_en": "Invoker",
+   "archetype": "magic_carry",
+   "roles": [
+    "清波输出",
+    "首领输出"
+   ],
+   "tier": "C",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "玲珑心",
+      "阿哈利姆神杖",
+      "法术棱镜",
+      "散慧对剑",
+      "永恒遗物",
+      "风之杖"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "加斯特的聚焦镜",
+    "布鲁冯的金辉光环"
+   ]
+  },
+  {
+   "id": "npc_dota_hero_techies",
+   "name_zh": "工程师",
+   "name_en": "Techies",
+   "archetype": "magic_carry",
+   "roles": [
+    "清波输出"
+   ],
+   "tier": "C",
+   "routes": [
+    {
+     "name": "通用路线",
+     "items": [
+      "玲珑心",
+      "阿哈利姆神杖",
+      "法术棱镜",
+      "散慧对剑",
+      "永恒遗物",
+      "风之杖"
+     ]
+    }
+   ],
+   "popular_souvenirs": [
+    "备用线圈",
+    "集束雷管"
+   ]
+  }
+ ],
+ "items": {
+  "艾莫克之鞋": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "机动",
+    "攻速"
+   ]
+  },
+  "代达罗斯之殇": {
+   "internal": "item_greater_crit",
+   "cost": 5100,
+   "tags": [
+    "物理",
+    "暴击",
+    "首领"
+   ]
+  },
+  "雷神之锤": {
+   "internal": "item_mjollnir",
+   "cost": 5500,
+   "tags": [
+    "物理",
+    "清波",
+    "攻速"
+   ]
+  },
+  "蝴蝶": {
+   "internal": "item_butterfly",
+   "cost": 5450,
+   "tags": [
+    "物理",
+    "闪避",
+    "保命"
+   ]
+  },
+  "撒旦之邪力": {
+   "internal": "item_satanic",
+   "cost": 5050,
+   "tags": [
+    "物理",
+    "吸血",
+    "保命"
+   ]
+  },
+  "怪蛇之息": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "物理",
+    "首领"
+   ]
+  },
+  "玲珑心": {
+   "internal": "item_octarine_core",
+   "cost": 5275,
+   "tags": [
+    "法系",
+    "冷却",
+    "续航"
+   ]
+  },
+  "阿哈利姆神杖": {
+   "internal": "item_ultimate_scepter",
+   "cost": 4200,
+   "tags": [
+    "技能",
+    "核心"
+   ]
+  },
+  "法术棱镜": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "法系",
+    "冷却"
+   ]
+  },
+  "永恒遗物": {
+   "internal": "item_ethereal_blade",
+   "cost": 5375,
+   "tags": [
+    "法系",
+    "爆发",
+    "保命"
+   ]
+  },
+  "散慧对剑": {
+   "internal": "item_kaya_and_sange",
+   "cost": 4100,
+   "tags": [
+    "双修",
+    "续航",
+    "保命"
+   ]
+  },
+  "风之杖": {
+   "internal": "item_cyclone",
+   "cost": 2725,
+   "tags": [
+    "保命",
+    "机动"
+   ]
+  },
+  "瑞斯图尔的奉献": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "前排",
+    "续航"
+   ]
+  },
+  "强袭胸甲": {
+   "internal": "item_assault",
+   "cost": 5125,
+   "tags": [
+    "前排",
+    "护甲",
+    "团队"
+   ]
+  },
+  "莫尔迪基安的护足": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "前排",
+    "保命"
+   ]
+  },
+  "希瓦的守护": {
+   "internal": "item_shivas_guard",
+   "cost": 4850,
+   "tags": [
+    "前排",
+    "清波",
+    "减速"
+   ]
+  },
+  "卫士胫甲": {
+   "internal": "item_guardian_greaves",
+   "cost": 5050,
+   "tags": [
+    "辅助",
+    "团队",
+    "续航"
+   ]
+  },
+  "血精石": {
+   "internal": "item_bloodstone",
+   "cost": 4400,
+   "tags": [
+    "法系",
+    "续航",
+    "保命"
+   ]
+  },
+  "弩炮": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "物理",
+    "首领",
+    "古董"
+   ]
+  },
+  "守卫之眼": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "物理",
+    "古董"
+   ]
+  },
+  "黑皇杖": {
+   "internal": "item_black_king_bar",
+   "cost": 4050,
+   "tags": [
+    "保命",
+    "魔免"
+   ]
+  },
+  "散夜对剑": {
+   "internal": "item_sange_and_yasha",
+   "cost": 4100,
+   "tags": [
+    "物理",
+    "保命",
+    "机动"
+   ]
+  },
+  "慧夜对剑": {
+   "internal": "item_yasha_and_kaya",
+   "cost": 4100,
+   "tags": [
+    "双修",
+    "机动"
+   ]
+  },
+  "宽容之靴": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "辅助",
+    "机动"
+   ]
+  },
+  "原力鞋": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "辅助",
+    "机动",
+    "保命"
+   ]
+  },
+  "苍洋魔杖": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "法系",
+    "古董"
+   ]
+  },
+  "浩劫巨锤": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "前排",
+    "控制",
+    "古董"
+   ]
+  },
+  "巨人之戒": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "前排",
+    "古董"
+   ]
+  },
+  "秘术师铠甲": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "前排",
+    "法抗",
+    "古董"
+   ]
+  },
+  "圣化护服": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "辅助",
+    "保命",
+    "古董"
+   ]
+  },
+  "骑士剑": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "物理",
+    "古董"
+   ]
+  },
+  "三叉戟": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "双修",
+    "古董"
+   ]
+  },
+  "深渊便鞋": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "机动",
+    "古董"
+   ]
+  },
+  "圣斧": {
+   "internal": null,
+   "cost": 0,
+   "tags": [
+    "物理",
+    "古董"
+   ]
+  },
+  "飓风长戟": {
+   "internal": "item_hurricane_pike",
+   "cost": 4450,
+   "tags": [
+    "物理",
+    "机动",
+    "保命"
+   ]
+  },
+  "斯嘉蒂之眼": {
+   "internal": "item_skadi",
+   "cost": 5300,
+   "tags": [
+    "物理",
+    "保命",
+    "减速"
+   ]
+  },
+  "血棘": {
+   "internal": "item_bloodthorn",
+   "cost": 6800,
+   "tags": [
+    "物理",
+    "爆发",
+    "控制"
+   ]
+  }
+ },
+ "souvenirs": [
+  {
+   "name_zh": "Nothl Spear",
+   "name_en": "Nothl Spear",
+   "heroes": [
+    "npc_dota_hero_troll_warlord"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "Rampage Paws",
+   "name_en": "Rampage Paws",
+   "heroes": [
+    "npc_dota_hero_ursa"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "Splintered Bolt",
+   "name_en": "Splintered Bolt",
+   "heroes": [
+    "npc_dota_hero_lina"
+   ],
+   "tags": [
+    "法系",
+    "冷却",
+    "爆发",
+    "清波"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "Tempest Wraps",
+   "name_en": "Tempest Wraps",
+   "heroes": [
+    "npc_dota_hero_marci"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "以太回响",
+   "name_en": "Aether Echoes",
+   "heroes": [
+    "npc_dota_hero_void_spirit"
+   ],
+   "tags": [
+    "双修",
+    "机动",
+    "保命"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "依什卡菲尔的万花筒",
+   "name_en": "Ishkafel's Kaleidoscope",
+   "heroes": [
+    "npc_dota_hero_dark_seer"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "倒刺胸甲",
+   "name_en": "Barbed Plate",
+   "heroes": [
+    "npc_dota_hero_shredder"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "假先知的手稿",
+   "name_en": "False Prophet's Manuscripts",
+   "heroes": [
+    "npc_dota_hero_oracle"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "催眠盐",
+   "name_en": "Hypnotic Salts",
+   "heroes": [
+    "npc_dota_hero_troll_warlord"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "僚机徽章",
+   "name_en": "Wingman's Badge",
+   "heroes": [
+    "npc_dota_hero_gyrocopter"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "克拉狄什弯刀",
+   "name_en": "Claddish Cutlass",
+   "heroes": [
+    "npc_dota_hero_kunkka"
+   ],
+   "tags": [
+    "双修",
+    "机动",
+    "保命"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "共鸣打刀",
+   "name_en": "Resonant Uchigatana",
+   "heroes": [
+    "npc_dota_hero_kez"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "军团战旗",
+   "name_en": "Legion Standard",
+   "heroes": [
+    "npc_dota_hero_mars"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "凝固汽油弹阵",
+   "name_en": "Napalm Array",
+   "heroes": [
+    "npc_dota_hero_gyrocopter"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "刃羽飞镖",
+   "name_en": "Bladed Fletchettes",
+   "heroes": [
+    "npc_dota_hero_windrunner"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "加斯特的聚焦镜",
+   "name_en": "Gaster's Focusing Lens",
+   "heroes": [
+    "npc_dota_hero_invoker"
+   ],
+   "tags": [
+    "法系",
+    "冷却",
+    "爆发",
+    "清波"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "双层气泡",
+   "name_en": "Double Bubble",
+   "heroes": [
+    "npc_dota_hero_arc_warden"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "向阳重甲",
+   "name_en": "Sunward Armor",
+   "heroes": [
+    "npc_dota_hero_dawnbreaker"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "命运之轮",
+   "name_en": "Wheel of Fortune",
+   "heroes": [],
+   "tags": [
+    "随机",
+    "经济"
+   ],
+   "base_score": 55
+  },
+  {
+   "name_zh": "备用线圈",
+   "name_en": "Spare Coil",
+   "heroes": [
+    "npc_dota_hero_techies"
+   ],
+   "tags": [
+    "法系",
+    "冷却",
+    "爆发",
+    "清波"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "天界鞍具",
+   "name_en": "Celestial Saddle",
+   "heroes": [
+    "npc_dota_hero_keeper_of_the_light"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "太阳能电池",
+   "name_en": "Solar Battery",
+   "heroes": [
+    "npc_dota_hero_dawnbreaker"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "妖术兰花",
+   "name_en": "Hexbloom Orchid",
+   "heroes": [
+    "npc_dota_hero_dazzle"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "尤涅若的武士刀",
+   "name_en": "Yurnero's Katana",
+   "heroes": [
+    "npc_dota_hero_kez"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "巫师之杖",
+   "name_en": "Wizard's Staff",
+   "heroes": [
+    "npc_dota_hero_keeper_of_the_light"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "布鲁冯的金辉光环",
+   "name_en": "Buluphont's Aureal Halo",
+   "heroes": [
+    "npc_dota_hero_invoker"
+   ],
+   "tags": [
+    "法系",
+    "冷却",
+    "爆发",
+    "清波"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "帝王礼装",
+   "name_en": "Imperator's Regalia",
+   "heroes": [
+    "npc_dota_hero_spirit_breaker"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "帷行者罩袍",
+   "name_en": "Veilwalker's Shroud",
+   "heroes": [
+    "npc_dota_hero_muerta"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "幼蛙脚蹼",
+   "name_en": "Frogling Flippers",
+   "heroes": [
+    "npc_dota_hero_largo"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "店主的青睐",
+   "name_en": "Shopkeeper's Favor",
+   "heroes": [],
+   "tags": [
+    "经济",
+    "商店"
+   ],
+   "base_score": 55
+  },
+  {
+   "name_zh": "弹鼓",
+   "name_en": "Drum Magazine",
+   "heroes": [
+    "npc_dota_hero_sniper"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "德尊护符",
+   "name_en": "Dezun Charm",
+   "heroes": [
+    "npc_dota_hero_dazzle"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "怨血腺体",
+   "name_en": "Spiteblood Gland",
+   "heroes": [
+    "npc_dota_hero_venomancer"
+   ],
+   "tags": [
+    "法系",
+    "冷却",
+    "爆发",
+    "清波"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "扭曲锯刃",
+   "name_en": "Warped Saw",
+   "heroes": [
+    "npc_dota_hero_shredder"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "指挥官号角",
+   "name_en": "Commander's Warhorn",
+   "heroes": [
+    "npc_dota_hero_legion_commander"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "救命锁链",
+   "name_en": "Lifeline",
+   "heroes": [],
+   "tags": [
+    "保命",
+    "续航"
+   ],
+   "base_score": 55
+  },
+  {
+   "name_zh": "散射棱镜",
+   "name_en": "Scattering Prism",
+   "heroes": [
+    "npc_dota_hero_windrunner"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "散弹发射器",
+   "name_en": "Spread Shooter",
+   "heroes": [
+    "npc_dota_hero_snapfire"
+   ],
+   "tags": [
+    "双修",
+    "机动",
+    "保命"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "斗兽场",
+   "name_en": "Colosseum",
+   "heroes": [
+    "npc_dota_hero_mars"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "日耀箭袋",
+   "name_en": "Sunburst Quiver",
+   "heroes": [
+    "npc_dota_hero_mirana"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "松针蒺藜",
+   "name_en": "Conifer Caltrops",
+   "heroes": [
+    "npc_dota_hero_hoodwink"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "极地大衣",
+   "name_en": "Arctic Coat",
+   "heroes": [
+    "npc_dota_hero_crystal_maiden"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "次元之刃",
+   "name_en": "Dimensional Blade",
+   "heroes": [
+    "npc_dota_hero_void_spirit"
+   ],
+   "tags": [
+    "双修",
+    "机动",
+    "保命"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "浴血战旗",
+   "name_en": "Bloody Banner",
+   "heroes": [
+    "npc_dota_hero_axe"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "炘之火",
+   "name_en": "Flameweaver's Spark",
+   "heroes": [
+    "npc_dota_hero_oracle"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "熊斥候腰带",
+   "name_en": "Bear Scout's Sash",
+   "heroes": [
+    "npc_dota_hero_ursa"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "爆焰幽魂",
+   "name_en": "Blastfire Wraith",
+   "heroes": [
+    "npc_dota_hero_arc_warden"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "狂奔哨",
+   "name_en": "Frenzied Whistle",
+   "heroes": [
+    "npc_dota_hero_spirit_breaker"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "狂转旋翼",
+   "name_en": "Raging Rotor",
+   "heroes": [
+    "npc_dota_hero_axe"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "疗愈之泉",
+   "name_en": "Healing Spring",
+   "heroes": [],
+   "tags": [
+    "续航",
+    "团队"
+   ],
+   "base_score": 55
+  },
+  {
+   "name_zh": "皇家护卫绶带",
+   "name_en": "Royal Escort Sash",
+   "heroes": [
+    "npc_dota_hero_marci"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "石堂城护手",
+   "name_en": "Stonehall Gauntlet",
+   "heroes": [
+    "npc_dota_hero_legion_commander"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "神枪手燧发枪",
+   "name_en": "Deadeye Flintlocks",
+   "heroes": [
+    "npc_dota_hero_muerta"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "种子连发器",
+   "name_en": "Seed Repeater",
+   "heroes": [
+    "npc_dota_hero_hoodwink"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "维生素软糖",
+   "name_en": "Vitamin Gummies",
+   "heroes": [],
+   "tags": [
+    "续航",
+    "属性"
+   ],
+   "base_score": 55
+  },
+  {
+   "name_zh": "肿胀胆囊",
+   "name_en": "Bloated Bilesac",
+   "heroes": [
+    "npc_dota_hero_bex"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "船长舵轮",
+   "name_en": "Captain's Wheel",
+   "heroes": [
+    "npc_dota_hero_kunkka"
+   ],
+   "tags": [
+    "双修",
+    "机动",
+    "保命"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "蛇纹挂坠",
+   "name_en": "Serpent Locket",
+   "heroes": [
+    "npc_dota_hero_venomancer"
+   ],
+   "tags": [
+    "法系",
+    "冷却",
+    "爆发",
+    "清波"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "袖珍镜",
+   "name_en": "Pocket Mirror",
+   "heroes": [
+    "npc_dota_hero_dark_seer"
+   ],
+   "tags": [
+    "前排",
+    "保命",
+    "续航",
+    "控制"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "训练瞄准镜",
+   "name_en": "Training Scope",
+   "heroes": [
+    "npc_dota_hero_sniper"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "踏拍节拍器",
+   "name_en": "Stomping Metronome",
+   "heroes": [
+    "npc_dota_hero_largo"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "踏月鞍",
+   "name_en": "Moonstrider Saddle",
+   "heroes": [
+    "npc_dota_hero_mirana"
+   ],
+   "tags": [
+    "物理",
+    "攻速",
+    "暴击",
+    "首领"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "迷你冰屋",
+   "name_en": "Miniature Igloo",
+   "heroes": [
+    "npc_dota_hero_crystal_maiden"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "重铅骰子",
+   "name_en": "Loaded Dice",
+   "heroes": [],
+   "tags": [
+    "经济",
+    "随机"
+   ],
+   "base_score": 55
+  },
+  {
+   "name_zh": "集束雷管",
+   "name_en": "Cluster Charge",
+   "heroes": [
+    "npc_dota_hero_techies"
+   ],
+   "tags": [
+    "法系",
+    "冷却",
+    "爆发",
+    "清波"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "静心面具",
+   "name_en": "Serenity Mask",
+   "heroes": [],
+   "tags": [
+    "冷却",
+    "法系"
+   ],
+   "base_score": 55
+  },
+  {
+   "name_zh": "饕餮宝珠",
+   "name_en": "Engorger's Orb",
+   "heroes": [
+    "npc_dota_hero_bex"
+   ],
+   "tags": [
+    "辅助",
+    "续航",
+    "冷却",
+    "团队"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "龙焰弹",
+   "name_en": "Dragon Shells",
+   "heroes": [
+    "npc_dota_hero_snapfire"
+   ],
+   "tags": [
+    "双修",
+    "机动",
+    "保命"
+   ],
+   "base_score": 70
+  },
+  {
+   "name_zh": "龙翼",
+   "name_en": "Dragon Wings",
+   "heroes": [
+    "npc_dota_hero_lina"
+   ],
+   "tags": [
+    "法系",
+    "冷却",
+    "爆发",
+    "清波"
+   ],
+   "base_score": 70
+  }
+ ],
+ "archetype_tags": {
+  "physical_carry": [
+   "物理",
+   "攻速",
+   "暴击",
+   "首领"
+  ],
+  "magic_carry": [
+   "法系",
+   "冷却",
+   "爆发",
+   "清波"
+  ],
+  "frontline": [
+   "前排",
+   "保命",
+   "续航",
+   "控制"
+  ],
+  "support": [
+   "辅助",
+   "续航",
+   "冷却",
+   "团队"
+  ],
+  "hybrid": [
+   "双修",
+   "机动",
+   "保命"
+  ]
+ }
+}
