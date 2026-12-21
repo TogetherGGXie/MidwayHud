@@ -256,3 +256,45 @@ class TestCalibrationCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCalibratedLayoutV023(unittest.TestCase):
+    """v0.2.3 实机校准：槽位结构 + 颜色特征场景判定。"""
+
+    def setUp(self):
+        self.layout = build_layout()
+        self.recognizer = Recognizer(make_library(), self.layout)
+
+    def test_slot_counts_and_positions(self):
+        from midway_hud.vision.layout import SHOP_SLOTS
+        self.assertEqual(len(SHOP_SLOTS), 15)  # 3 目标 + 3列x4行组件
+        hero = self.layout["hero_portrait"]
+        self.assertLess(hero.y, 0.05)  # 顶部队伍栏，非底部 HUD
+        self.assertAlmostEqual(self.layout["shop_0"].x, 0.364, places=3)
+        self.assertAlmostEqual(self.layout["souvenir_0"].x, 0.599, places=3)
+        self.assertAlmostEqual(self.layout["augment_0"].x, 0.746, places=3)
+
+    def _choice_frame(self, orange_icon: bool) -> Frame:
+        frame = base_frame(self.layout)
+        # 绿卡面板区（实测卡面色约 RGB 20,45,38）
+        x, y, w, h = self.layout["souvenir_panel"].to_pixels(frame)
+        frame = frame.fill_rect(x, y, w, h, (20, 45, 38))
+        if orange_icon:
+            x, y, w, h = self.layout["augment_0"].to_pixels(frame)
+            frame = frame.fill_rect(x, y, w, h, (200, 120, 40))
+        return frame
+
+    def test_green_panel_without_orange_is_souvenir(self):
+        obs = self.recognizer.recognize(self._choice_frame(False))
+        self.assertEqual(obs.scene, "souvenir")
+
+    def test_green_panel_with_orange_gear_is_augment(self):
+        obs = self.recognizer.recognize(self._choice_frame(True))
+        self.assertEqual(obs.scene, "augment")
+
+    def test_darkpurple_panel_is_shop(self):
+        frame = base_frame(self.layout)
+        x, y, w, h = self.layout["shop_panel"].to_pixels(frame)
+        frame = frame.fill_rect(x, y, w, h, (30, 22, 38))
+        obs = self.recognizer.recognize(frame)
+        self.assertEqual(obs.scene, "shop")

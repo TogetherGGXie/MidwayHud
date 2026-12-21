@@ -41,11 +41,40 @@ def exclude_from_capture(hwnd: int) -> bool:
         return False
 
 
+_dpi_set = False
+
+
+def ensure_dpi_awareness() -> None:
+    """声明 Per-Monitor DPI 感知，捕获真实物理像素。
+
+    4K + 150% 缩放时，DPI 不感知进程的 GetClientRect/BitBlt 只拿到
+    2560x1440 逻辑像素且被系统缩放，模板匹配精度受损。声明后拿到
+    3840x2160 原生帧，相对坐标 ROI 不受影响。
+    """
+    global _dpi_set
+    if _dpi_set or os.name != "nt":
+        return
+    _dpi_set = True
+    try:
+        import ctypes
+        # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+        if ctypes.windll.user32.SetProcessDpiAwarenessContext(-4):
+            return
+    except Exception:
+        pass
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # per-monitor
+    except Exception:
+        pass
+
+
 def _user32_gdi32():
     if os.name != "nt":
         raise CaptureUnavailable(
             "屏幕捕获仅支持 Windows；当前环境请用 --no-screen "
             "只开仪表盘，或用 --recognize-image 对截图文件识别")
+    ensure_dpi_awareness()
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.windll.user32

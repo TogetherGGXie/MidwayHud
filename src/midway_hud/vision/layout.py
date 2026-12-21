@@ -1,7 +1,7 @@
 """ROI 布局：相对坐标 profile（16:9 基准）。
 
-重要：以下数值是**待实机校准的初始值**，按 Dota 2 默认 HUD
-的大致位置估算，未在真实游戏画面上验证。校准方法见 README
+数值于 2026-12-21 按用户 4K 无边框（150% 缩放）实机样本校准；
+inventory/gold 样本不可见，仍为未校准估算。校准方法见 README
 「校准流程」：--capture-sample 存图后对照调整 config.json 的
 roi_overrides（键为 ROI 名，值为 [x, y, w, h] 相对坐标 0-1），
 无需改代码。
@@ -46,34 +46,54 @@ def _grid(x0: float, y0: float, cell_w: float, cell_h: float,
 
 
 def default_layout() -> dict[str, ROI]:
-    """16:9 默认 HUD 的初始 ROI（待实机校准）。"""
+    """实机校准布局（2026-12-21，4K 无边框 150% 缩放样本，相对坐标）。
+
+    实测要点：本模式无底部 HUD（无小地图/装备栏/金币常驻区）；
+    队伍头像在顶部，第一格为自己英雄。商店为右侧大面板，3 列
+    目标装备 + 每列组件行；选纪念品/选强化为底部绿卡面板，
+    样本均为 2 张卡（第 3 槽为兼容保留位，位置未实测）。
+    inventory/gold 样本中不可见，ROI 为旧估算、**未校准**，
+    识别结果不可信，勿据此推荐。
+    """
     layout: dict[str, ROI] = {
-        # 底部 HUD
-        "hero_portrait": ROI(0.405, 0.840, 0.050, 0.110),
+        # 顶部队伍头像第一格（自己英雄），实测
+        "hero_portrait": ROI(0.125, 0.008, 0.082, 0.082),
+        # 未校准（样本不可见）：金币/装备栏旧估算保留
         "gold": ROI(0.598, 0.938, 0.078, 0.034),
-        # 场景锚点（面板标题/特征区，可放锚点模板 anchors/<scene>.bmp）
-        "shop_anchor": ROI(0.700, 0.060, 0.280, 0.070),
-        "souvenir_anchor": ROI(0.350, 0.180, 0.300, 0.070),
-        "augment_anchor": ROI(0.350, 0.180, 0.300, 0.070),
-        "combat_anchor": ROI(0.005, 0.790, 0.130, 0.200),  # 小地图区
-        # 面板特征区（无锚点模板时的启发式判定）
-        "shop_panel": ROI(0.690, 0.050, 0.300, 0.760),
-        "souvenir_panel": ROI(0.220, 0.220, 0.560, 0.480),
-        "augment_panel": ROI(0.220, 0.220, 0.560, 0.480),
+        # 场景锚点区（可选锚点模板 anchors/<scene>.png）
+        "shop_anchor": ROI(0.215, 0.115, 0.785, 0.885),
+        "souvenir_anchor": ROI(0.510, 0.415, 0.480, 0.585),
+        "augment_anchor": ROI(0.685, 0.520, 0.315, 0.450),
+        "combat_anchor": ROI(0.660, 0.000, 0.200, 0.120),  # 顶部关卡计时区
+        # 面板特征区（颜色启发式判定，见 recognize.py）
+        "shop_panel": ROI(0.270, 0.150, 0.720, 0.800),
+        "souvenir_panel": ROI(0.500, 0.400, 0.500, 0.600),
+        "augment_panel": ROI(0.500, 0.400, 0.500, 0.600),
     }
-    # 装备栏：6 主槽（3x2）+ 3 背包槽
+    # 装备栏（未校准，样本不可见）：6 主槽 + 3 背包槽旧估算
     main = _grid(0.572, 0.828, 0.036, 0.048, 0.003, 0.004, 3, 6)
     backpack = _grid(0.692, 0.828, 0.026, 0.034, 0.003, 0.004, 1, 3)
     for i, roi in enumerate(main + backpack):
         layout[f"inventory_{i}"] = roi
-    # 商店货架：右侧面板 4 列 x 3 行（初始估算，待校准）
-    for i, roi in enumerate(_grid(0.705, 0.170, 0.058, 0.085,
-                                   0.008, 0.020, 4, 12)):
-        layout[f"shop_{i}"] = roi
-    # 纪念品/强化三选一卡片图标（画面正中横排三张）
-    for i in range(3):
-        layout[f"souvenir_{i}"] = ROI(0.285 + i * 0.175, 0.360, 0.070, 0.125)
-        layout[f"augment_{i}"] = ROI(0.285 + i * 0.175, 0.360, 0.070, 0.125)
+    # 商店：shop_0..2 为 3 列目标装备大图标（实测）
+    for i, x in enumerate((0.364, 0.601, 0.835)):
+        layout[f"shop_{i}"] = ROI(x, 0.253, 0.062, 0.085)
+    # shop_3..14 为组件行图标：3 列 x 4 行，行距约 0.101
+    # （展开行会下推后续行，样本中攻击之爪行 y=0.738 而非 0.709，
+    # 故组件槽位为近似定位，模板匹配容错靠中心裁剪）
+    idx = 3
+    for row in range(4):
+        for x in (0.298, 0.534, 0.770):
+            layout[f"shop_{idx}"] = ROI(x, 0.406 + row * 0.101, 0.050, 0.066)
+            idx += 1
+    # 选纪念品：2 张绿卡圆形徽章图标（实测）+ 第 3 槽兼容保留（未实测）
+    layout["souvenir_0"] = ROI(0.599, 0.442, 0.058, 0.103)
+    layout["souvenir_1"] = ROI(0.845, 0.438, 0.060, 0.106)
+    layout["souvenir_2"] = ROI(0.270, 0.442, 0.058, 0.103)
+    # 选强化：绿卡面板更靠右，橙色齿轮图标（实测；样本第二卡被右缘截断）
+    layout["augment_0"] = ROI(0.746, 0.507, 0.058, 0.095)
+    layout["augment_1"] = ROI(0.945, 0.504, 0.050, 0.092)
+    layout["augment_2"] = ROI(0.550, 0.507, 0.058, 0.095)
     return layout
 
 
@@ -91,7 +111,7 @@ def build_layout(overrides: dict | None = None) -> dict[str, ROI]:
     return layout
 
 
-SHOP_SLOTS = [f"shop_{i}" for i in range(12)]
+SHOP_SLOTS = [f"shop_{i}" for i in range(15)]  # 3 目标 + 3列x4行组件
 SOUVENIR_SLOTS = [f"souvenir_{i}" for i in range(3)]
 AUGMENT_SLOTS = [f"augment_{i}" for i in range(3)]
 INVENTORY_SLOTS = [f"inventory_{i}" for i in range(9)]

@@ -43,8 +43,8 @@ Dota 2「迷乱奇境」（Midway of Madness）实时攻略助手，类似 Dota 
   （自动装 PyInstaller 并打包，产物 `dist\MidwayHud.exe`）。
 - **运行**：双击 `MidwayHud.exe` 即启动（带控制台窗口看日志，
   悬浮窗 + 仪表盘照常）。首次启动要解包，慢几秒属正常。
-- **模板库**：把 `templates\` 文件夹放在 exe **同目录**，
-  程序优先读这里（校准流程同下，命令换成 exe 即可）。
+- **模板库**：v0.2.3 起 exe 内置实机校准模板，开箱可用；
+  把自有 `templates\` 放在 exe **同目录**可覆盖内置（空目录不遮蔽）。
 - **SmartScreen 提示**：exe 未做代码签名，Windows 可能弹
   「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。
   这是未签名程序的常规提示，不代表有毒；介意的话自己构建。
@@ -57,43 +57,38 @@ Dota 2「迷乱奇境」（Midway of Madness）实时攻略助手，类似 Dota 
 .\MidwayHud.exe --extract-template samples\combat.bmp --roi x,y,w,h --out templates\items\item_x.bmp
 ```
 
-## 诚实标注：校准是必需步骤
+## 实机校准结论（v0.2.3，2026-12-21）
 
-**ROI 坐标与模板库尚未在真实游戏画面上验证。** 代码里的 ROI 是
-16:9 默认 HUD 的初始估算值；模板库默认是空的——没有模板，
-识别结果全部为「未知」（仪表盘会明示，不会假装认出）。
-首次使用必须走下面的校准流程，或放入现成图标包。
+按用户 4K 无边框（3840×2160、150% 缩放）四张实机样本
+（战斗/商店/选纪念品/选强化）校准：
 
-## 校准流程（Windows 实机第一步）
+- **DPI 修复**：旧版无 DPI 感知，捕获只有 2560×1440 逻辑像素；
+  现声明 Per-Monitor DPI 感知，捕获 3840×2160 原生帧
+  （真实 4K 原生帧尚未实机验证，样本为 2560×1440）。
+- **真实布局**：本模式无底部 HUD（无小地图/装备栏/金币常驻区）；
+  英雄头像在顶部队伍栏第一格。商店为右侧大面板：3 列目标装备
+  + 每列组件行（展开行会下推后续行，组件槽位为近似定位）。
+  选纪念品/选强化为底部绿卡面板，样本均为 2 张卡；强化面板
+  更靠右、图标为橙色齿轮，靠颜色特征与纪念品徽章区分。
+- **场景判定**：绿卡面板/商店暗紫面板/橙色齿轮颜色特征 +
+  模板内容命中，四张样本 scene 全部判对，槽位模板自匹配
+  置信度 0.85–1.0。
+- **内置模板**（样本裁剪，随 exe 打包）：装备 11 件
+  （漩涡/蝴蝶/相位鞋及组件）、纪念品 2 件、强化 2 件、
+  英雄矮人直升机 1 个。覆盖有限，未见过的图标仍标未知。
+- **未校准项**：装备栏/金币在样本中不可见，ROI 为旧估算、
+  结果不可信；数字模板无样本，金币未知；第 3 张选择卡
+  位置未实测（兼容保留槽）。
 
-需要 Python 3.10+（勾选 Add python.exe to PATH），零第三方依赖。
-游戏显示模式改「无边框窗口」。
+## 校准流程（补充样本时）
 
-1. **一键存图（推荐，不用敲命令）**：启动 MidwayHud 后打开仪表盘
-   `http://127.0.0.1:41906/`，在「校准样本」区点对应按钮后**立刻
-   切回游戏**并停留在战斗 / 商店 / 选纪念品 / 选强化界面，4 秒后
-   自动保存切回后的画面（延迟是为了不把浏览器窗口一起存进去）。
-   画面会存到 exe 同目录
-   （源码运行为当前目录）的 `samples/`，每张图附同名 JSON 记录当时
-   识别状态；仪表盘有四种界面的样本进度清单。把整个 `samples`
-   文件夹发回即可校准 ROI 与模板库。
-   命令行兜底：`python -m midway_hud --capture-sample samples/combat.bmp`
-   （源码运行先 `set PYTHONPATH=src`，bat 已处理。）
-2. 打开截图确认抓到的是游戏画面；对照各区域位置，若 ROI 偏了，
-   在配置目录 `config.json` 的 `roi_overrides` 里按相对坐标
-   `[x, y, w, h]` 调整（ROI 名见 `src/midway_hud/vision/layout.py`）。
-3. 裁图标建模板库，文件名即内部名：
-   - 英雄：`--extract-template samples/combat.bmp --roi <头像ROI> --out templates/heroes/npc_dota_hero_sniper.bmp`
-   - 装备：`templates/items/item_greater_crit.bmp` 等
-   - 纪念品：`templates/souvenirs/弹鼓.bmp` 等（中文名或英文名）
-   - 数字：`templates/digits/0.bmp` … `9.bmp`（金币逐位识别）
-   - 场景锚点（可选）：`templates/anchors/shop.bmp` / `souvenir.bmp` / `augment.bmp`
-   在商店、选纪念品界面各存一张样本图再裁对应图标。也可以把
-   现成图标包按上述目录结构放进 `templates/`。
-4. 验证：`python -m midway_hud --recognize-image samples/combat.bmp`
-   看 JSON 输出的 scene/hero/gold/confidences/unknowns 是否正确；
-   不对就调 ROI 或换更清晰的模板图。
-5. 双击 `启动MidwayHud.bat` 正式运行；副屏打开仪表盘看识别状态。
+游戏显示模式改「无边框窗口」。启动 MidwayHud 后打开仪表盘
+`http://127.0.0.1:41906/`，在「校准样本」区点对应按钮后**立刻
+切回游戏**停留在对应界面，4 秒后自动保存到 exe 同目录
+`samples/`。把整个 `samples` 文件夹发回即可扩模板/调 ROI；
+也可手动 `--extract-template` 裁图标进 `templates/<类别>/`
+（items/souvenirs/heroes/digits/augments，文件名即内部名），
+再用 `--recognize-image` 验证。
 
 ## 命令行
 

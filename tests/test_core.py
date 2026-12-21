@@ -201,7 +201,8 @@ class TestTemplatesDir(unittest.TestCase):
         from unittest import mock
         with tempfile.TemporaryDirectory() as tmp:
             exe_dir = Path(tmp) / "app"
-            (exe_dir / "templates").mkdir(parents=True)
+            (exe_dir / "templates" / "items").mkdir(parents=True)
+            (exe_dir / "templates" / "items" / "x.png").write_bytes(b"x")
             fake_exe = exe_dir / "MidwayHud.exe"
             with mock.patch.object(sys, "frozen", True, create=True), \
                     mock.patch.object(sys, "executable", str(fake_exe)):
@@ -213,6 +214,26 @@ class TestTemplatesDir(unittest.TestCase):
                     mock.patch.object(sys, "executable", str(fake_exe)):
                 self.assertEqual(cfg.resolve_templates_dir(),
                                  Path(tmp) / "custom")
+
+
+    def test_frozen_empty_sibling_templates_falls_to_builtin(self):
+        # 空的 exe 同目录 templates 不遮蔽内置模板
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            exe_dir = Path(tmp) / "app"
+            (exe_dir / "templates").mkdir(parents=True)
+            builtin = Path(tmp) / "meipass" / "templates" / "items"
+            builtin.mkdir(parents=True)
+            (builtin / "y.png").write_bytes(b"y")
+            with mock.patch.object(sys, "frozen", True, create=True), \
+                    mock.patch.object(sys, "executable",
+                                      str(exe_dir / "MidwayHud.exe")), \
+                    mock.patch.object(sys, "_MEIPASS",
+                                      str(Path(tmp) / "meipass"),
+                                      create=True):
+                self.assertEqual(Config().resolve_templates_dir(),
+                                 Path(tmp) / "meipass" / "templates")
 
 
 if __name__ == "__main__":

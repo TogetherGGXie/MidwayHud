@@ -14,6 +14,15 @@ from pathlib import Path
 DEFAULT_PORT = 41906
 
 
+def _has_template_images(root: Path) -> bool:
+    try:
+        return root.is_dir() and any(
+            f.suffix.lower() in (".png", ".bmp", ".ppm")
+            for f in root.rglob("*") if f.is_file())
+    except OSError:
+        return False
+
+
 def config_dir() -> Path:
     if os.name == "nt":
         base = Path(os.environ.get("LOCALAPPDATA", Path.home()))
@@ -57,16 +66,20 @@ class Config:
         """模板目录解析顺序：
         1. 配置显式指定 templates_dir；
         2. exe 同目录/templates（PyInstaller frozen 时，用户把模板
-           放 exe 旁边即可，双击运行 cwd 不可控，不能依赖 cwd）；
-        3. 当前工作目录/templates（源码运行，仓库根启动）；
-        4. 配置目录/templates（兜底，校准工具可往里写）。
+           放 exe 旁边即可；但空目录不算，避免遮蔽内置模板）；
+        3. exe 内置 templates（_MEIPASS，v0.2.3 起自带实机模板）；
+        4. 当前工作目录/templates（源码运行，仓库根启动）；
+        5. 配置目录/templates（兜底，校准工具可往里写）。
         """
         if self.templates_dir:
             return Path(self.templates_dir)
         if getattr(sys, "frozen", False):
             exe_local = Path(sys.executable).resolve().parent / "templates"
-            if exe_local.is_dir():
+            if _has_template_images(exe_local):
                 return exe_local
+            builtin = Path(getattr(sys, "_MEIPASS", "")) / "templates"
+            if _has_template_images(builtin):
+                return builtin
         local = Path.cwd() / "templates"
         if local.is_dir():
             return local

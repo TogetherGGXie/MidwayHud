@@ -21,9 +21,17 @@ from pathlib import Path
 
 from .frame import Frame, ImageError, load_image
 
-CATEGORIES = ("items", "souvenirs", "heroes", "digits", "anchors")
+CATEGORIES = ("items", "souvenirs", "heroes", "digits", "anchors", "augments")
 ICON_SIZE = 24
 IMAGE_SUFFIXES = {".bmp", ".png", ".ppm"}
+# 模板文件名用 ASCII（Wine/旧代码页下中文文件名会丢失），
+# 加载时映射回中文显示名，识别结果仍为中文名。
+NAME_ALIASES = {
+    "souv_mushroom_cape": "礼菇吉娜披风",
+    "souv_pilot_radio": "飞行员电台",
+    "aug_glass_cannon": "玻璃大炮强化",
+    "aug_take_gold": "拿走金钱",
+}
 
 
 @dataclass
@@ -78,7 +86,8 @@ class TemplateLibrary:
                 if path.suffix.lower() not in IMAGE_SUFFIXES:
                     continue
                 try:
-                    self.add(category, path.stem, load_image(path))
+                    self.add(category, NAME_ALIASES.get(path.stem, path.stem),
+                             load_image(path))
                 except (ImageError, OSError) as exc:
                     self.load_errors.append(f"{path}: {exc}")
 

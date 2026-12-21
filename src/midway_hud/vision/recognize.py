@@ -24,6 +24,7 @@ class Observation:
     scene_confidence: float = 0.0
     shop_items: list = field(default_factory=list)        # list[str|None]
     souvenir_candidates: list = field(default_factory=list)
+    augment_candidates: list = field(default_factory=list)
     inventory: list = field(default_factory=list)         # list[str|None] x9
     gold: int | None = None
     hero: str | None = None
@@ -37,6 +38,7 @@ class Observation:
             "scene_confidence": round(self.scene_confidence, 3),
             "shop_items": self.shop_items,
             "souvenir_candidates": self.souvenir_candidates,
+            "augment_candidates": self.augment_candidates,
             "inventory": self.inventory,
             "gold": self.gold,
             "hero": self.hero,
@@ -88,6 +90,43 @@ class Recognizer:
             return 0.0
         return 0.25 if mean < 110 else 0.1
 
+    @staticmethod
+    def _color_frac(frame: Frame, roi: ROI, pred) -> float:
+        """ROI 内满足颜色谓词的像素占比（步长采样，4K 帧也快）。
+
+        实机样本标定（2026-12-21）：绿卡面板区 cardgreen 占比
+        纪念品 0.73 / 强化 0.38 / 商店 0.06 / 战斗 0.02；商店
+        面板 darkpurple 占比 商店 0.73 / 其余 <=0.52；强化橙色
+        齿轮图标 orange 占比 0.057，纪念品徽章为 0。
+        """
+        x, y, w, h = roi.to_pixels(frame)
+        step = max(1, min(w, h) // 120)
+        hit = total = 0
+        px = frame.pixels
+        stride = frame.width * 3
+        for yy in range(y, y + h, step):
+            base = yy * stride
+            for xx in range(x, x + w, step):
+                i = base + xx * 3
+                total += 1
+                if pred(px[i], px[i + 1], px[i + 2]):
+                    hit += 1
+        return hit / total if total else 0.0
+
+    def _scene_features(self, frame: Frame) -> dict:
+        cardgreen = lambda r, g, b: g > r + 18 and g >= b and 30 < g < 90
+        darkpurple = lambda r, g, b: (r < 70 and g < 60 and b < 90
+                                      and b >= r and abs(r - g) < 25)
+        orange = lambda r, g, b: r > 140 and 60 < g < 170 and b < 90 and r > g + 30
+        return {
+            "green": self._color_frac(frame, self.layout["souvenir_panel"],
+                                      cardgreen),
+            "shop_panel": self._color_frac(frame, self.layout["shop_panel"],
+                                           darkpurple),
+            "augment_orange": self._color_frac(
+                frame, self.layout["augment_0"], orange),
+        }
+
     def recognize(self, frame: Frame) -> Observation:
         obs = Observation(at=time.time())
         lib = self.library
@@ -109,19 +148,34 @@ class Recognizer:
                                          obs, "shop")
         souvenir_results = self._match_slots(frame, SOUVENIR_SLOTS,
                                              "souvenirs", obs, "souvenir")
+        augment_results = self._match_slots(frame, AUGMENT_SLOTS,
+                                            "augments", obs, "augment")
         shop_known = sum(1 for r in shop_results if r.known)
         souvenir_known = sum(1 for r in souvenir_results if r.known)
+        augment_known = sum(1 for r in augment_results if r.known)
+        feat = self._scene_features(frame)
+        obs.confidences["feat_green"] = feat["green"]
+        obs.confidences["feat_shop_panel"] = feat["shop_panel"]
+        obs.confidences["feat_augment_orange"] = feat["augment_orange"]
+        # 绿卡选择面板：橙色齿轮图标 -> 强化；否则纪念品徽章
+        choice = feat["green"] > 0.25
+        is_augment = choice and (feat["augment_orange"] > 0.02
+                                 or augment_known >= 1)
 
         scores = {
             "shop": max(self._anchor_score(frame, "shop"),
                         min(1.0, shop_known / 3) if shop_known >= 2 else 0.0,
-                        self._panel_feature(frame, "shop")
-                        if shop_known >= 1 else 0.0),
+                        0.85 if feat["shop_panel"] > 0.60 and not choice
+                        else 0.0),
             "souvenir": max(self._anchor_score(frame, "souvenir"),
-                            0.9 if souvenir_known >= 2 else 0.0),
-            "augment": self._anchor_score(frame, "augment"),
+                            0.9 if souvenir_known >= 2 else 0.0,
+                            0.85 if choice and not is_augment else 0.0),
+            "augment": max(self._anchor_score(frame, "augment"),
+                           0.9 if augment_known >= 1 and choice else 0.0,
+                           0.85 if is_augment else 0.0),
             "combat": max(self._anchor_score(frame, "combat"),
-                          0.6 if hero_result.known else 0.0),
+                          0.6 if hero_result.known and not choice
+                          and feat["shop_panel"] <= 0.60 else 0.0),
         }
         # 纪念品与强化共用卡片区：锚点分决定，内容命中只支持纪念品
         best_scene = max(scores, key=lambda s: scores[s])
@@ -139,6 +193,8 @@ class Recognizer:
             obs.shop_items = [r.name for r in shop_results if not r.blank]
         elif obs.scene == "souvenir":
             obs.souvenir_candidates = [r.name for r in souvenir_results]
+        elif obs.scene == "augment":
+            obs.augment_candidates = [r.name for r in augment_results]
         # 非对应场景的槽位未知不算未知项，避免仪表盘刷屏
         if obs.scene != "shop":
             obs.unknowns = [u for u in obs.unknowns
@@ -146,6 +202,9 @@ class Recognizer:
         if obs.scene != "souvenir":
             obs.unknowns = [u for u in obs.unknowns
                             if not u.startswith("souvenir:")]
+        if obs.scene != "augment":
+            obs.unknowns = [u for u in obs.unknowns
+                            if not u.startswith("augment:")]
         if not lib.templates.get("items"):
             obs.unknowns.append("templates:items 为空")
         if not lib.templates.get("souvenirs"):

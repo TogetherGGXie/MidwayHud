@@ -27,6 +27,11 @@ datas = [
     (str(SRC / "midway_hud" / "web" / "index.html"), "midway_hud/web"),
     (str(ROOT / "templates" / "README.md"), "templates"),
 ]
+# 内置实机校准模板（templates/<类别>/*.png|bmp|ppm，存在才打包；
+# 样本原图不在 templates/ 下，不会误打包）
+for _img in sorted((ROOT / "templates").rglob("*")):
+    if _img.is_file() and _img.suffix.lower() in (".png", ".bmp", ".ppm"):
+        datas.append((str(_img), str(Path("templates") / _img.parent.name)))
 
 a = Analysis(
     [str(ROOT / "packaging" / "entry.py")],
