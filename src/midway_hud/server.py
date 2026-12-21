@@ -175,6 +175,19 @@ def make_handler(app: App):
             if self.path == "/api/manual":
                 app.store.update_manual(body)
                 self._json(200, app.state_payload())
+            elif self.path == "/api/augment":
+                # 强化栏增删（v0.2.5）：识别候选需用户一键确认加入，
+                # 不自动确认选了哪张
+                action = str(body.get("action", ""))
+                name = str(body.get("name", ""))
+                if action == "add":
+                    app.store.add_owned_augment(name)
+                elif action == "remove":
+                    app.store.remove_owned_augment(name)
+                else:
+                    self._json(400, {"error": f"未知强化栏操作: {action}"})
+                    return
+                self._json(200, app.state_payload())
             elif self.path == "/api/reset":
                 app.store.reset_run()
                 app.board = ManualBoard()

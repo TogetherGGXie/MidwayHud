@@ -64,6 +64,25 @@
   </section>
 
   <section>
+    <h2>路线锁定与章节购买顺序</h2>
+    <div id="routeStatus" class="note">等待识别英雄…</div>
+    <label>路线</label><select id="routeSel"></select>
+    <label>开局纪念品</label>
+    <input id="openingSouvenir" list="souvenirList" placeholder="如：石堂城护手">
+    <button onclick="lockRoute()">锁定路线</button>
+    <button onclick="unlockRoute()">解锁</button>
+    <div id="buyOrder" style="margin-top:10px"></div>
+    <h2 style="margin-top:16px">强化栏（已镶嵌）</h2>
+    <div class="note">识别到强化候选后，点候选旁的「加入」确认你选的那张；
+      识别不会自动确认。也可以手动添加。</div>
+    <div id="augmentCandidates" style="margin-top:6px"></div>
+    <div id="ownedAugments" style="margin-top:6px"></div>
+    <label>手动添加强化</label>
+    <input id="augmentInput" placeholder="输入强化名">
+    <button onclick="addAugment($('augmentInput').value)">加入强化栏</button>
+  </section>
+
+  <section>
     <h2>纪念品三选一</h2>
     <div class="note">屏幕识别自动填入三选一候选；认错/未认清时在这里手动修正（支持中英文搜索）。</div>
     <label>候选 1</label><input id="cand1" list="souvenirList" placeholder="输入纪念品名">
@@ -164,6 +183,47 @@ async function submitSituation(){const patch={manual_hero_id:$('heroSel').value,
   if($('goldInput').value!=='')patch.gold=+$('goldInput').value;
   await api('/api/manual',patch);refresh();}
 async function resetRun(){await api('/api/reset',{});refresh();}
+async function lockRoute(){await api('/api/manual',
+  {locked_route:$('routeSel').value,
+   opening_souvenir:$('openingSouvenir').value.trim()});refresh();}
+async function unlockRoute(){await api('/api/manual',{locked_route:''});refresh();}
+async function addAugment(name){name=(name||'').trim();if(!name)return;
+  await api('/api/augment',{action:'add',name});$('augmentInput').value='';refresh();}
+async function removeAugment(name){
+  await api('/api/augment',{action:'remove',name});refresh();}
+let routeOptionsKey='';
+function renderRoute(s,r){
+  const route=r.route||{},order=r.buy_order;
+  $('routeStatus').innerHTML=!r.hero?'等待识别英雄…':
+    route.locked?`🔒 已锁定路线「${esc(route.active_route)}」`+
+      (route.opening_souvenir?` · 开局纪念品 ${esc(route.opening_souvenir)}`:''):
+    route.suggested_route?`建议锁定路线「${esc(route.suggested_route)}」：${esc(route.suggested_reason)}`:
+    `未锁定（当前按「${esc(route.active_route||'—')}」推荐）`;
+  const key=(r.hero?r.hero.id:'')+'|'+(route.routes||[]).join(',');
+  if(key!==routeOptionsKey){routeOptionsKey=key;
+    $('routeSel').innerHTML=(route.routes||[])
+      .map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    if(route.locked)$('routeSel').value=route.locked_route;}
+  if(document.activeElement!==$('openingSouvenir')&&route.opening_souvenir)
+    $('openingSouvenir').value=route.opening_souvenir;
+  $('buyOrder').innerHTML=!order?'<div class="note">暂无购买顺序（先识别英雄）</div>':
+    `<div class="note">购买顺序（${esc(order.route)} · 已拥有 ${order.owned_count}/${order.total}`+
+    `${order.chapter_inferred?' · 当前章为推断':''}）</div>`+
+    order.chapters.map(c=>`<div class="rec ${c.current?'pick':''}">`+
+      `<span class="name">第${c.chapter}章${c.current?'（当前）':''}</span>`+
+      `<div class="reasons">${c.items.map(i=>
+        `${i.owned?'✓':'○'} ${esc(i.name)}${i.next?' ← 下一件':''}`).join('　')}</div></div>`).join('');
+  const cands=(s.augment_candidates||[]).filter(Boolean);
+  $('augmentCandidates').innerHTML=cands.length?
+    '<div class="note">当前强化候选（点加入确认所选）：</div>'+cands.map(n=>
+      `<button onclick="addAugment('${esc(n).replace(/'/g,"\\'")}')">加入「${esc(n)}」</button>`).join(''):
+    '<div class="note">当前无强化候选</div>';
+  const owned=r.owned_augments||s.owned_augments||[];
+  $('ownedAugments').innerHTML=owned.length?owned.map(n=>
+    `<div class="rec"><span class="name">${esc(n)}</span> `+
+    `<button onclick="removeAugment('${esc(n).replace(/'/g,"\\'")}')">移除</button></div>`).join(''):
+    '<div class="note">强化栏为空</div>';
+}
 function renderSamples(sm){
   if(!sm||window._sampleBusy)return;
   const parts=Object.entries(sm.labels||{}).map(([k,v])=>
@@ -205,6 +265,7 @@ async function refresh(){
   $('augments').innerHTML=recHtml(r.augments,'ability');
   $('souvenirs').innerHTML=recHtml(r.souvenirs,'name');
   $('gaps').textContent=(r.team_gaps||[]).join('；');
+  renderRoute(s,r);
   const sh=d.shuffle;
   $('shuffleStatus').innerHTML=(sh.installed?`已找到追踪器：${esc(sh.exe)}`:'未找到追踪器（点下方下载，解压后在配置中填路径）')
     +(sh.running?' · 运行中':'')+`<br>${esc(sh.warning)}`;

@@ -113,6 +113,37 @@ def overlay_text(payload: dict) -> str:
     if unknowns:
         lines.append("未认清: " + "、".join(unknowns[:4]))
 
+    # 路线锁定状态（v0.2.5）：已锁常驻一行；未锁但有建议时提示
+    route = rec.get("route") or {}
+    if route.get("locked"):
+        line = f"路线🔒 {route.get('active_route') or route.get('locked_route')}"
+        if route.get("opening_souvenir"):
+            line += f" · 开局 {route['opening_souvenir']}"
+        lines.append(_trunc(line, 52))
+    elif route.get("suggested_route"):
+        lines.append(_trunc(
+            f"建议锁定路线「{route['suggested_route']}」"
+            f"（开局 {route.get('opening_souvenir', '')} 命中热门，仪表盘一键锁）",
+            52))
+
+    # 章节购买进度（v0.2.5）：当前章两件，✓已拥有 / ←下件
+    order = rec.get("buy_order") or {}
+    if order.get("chapters"):
+        if order.get("next_item") is None and order.get("total"):
+            lines.append("购装 路线已成型 ✓")
+        else:
+            current = next((c for c in order["chapters"] if c.get("current")),
+                           order["chapters"][0])
+            parts = []
+            for entry in current.get("items") or []:
+                mark = "✓" if entry.get("owned") else (
+                    "←下件" if entry.get("next") else "")
+                parts.append(entry["name"] + mark)
+            inferred = "（推断）" if order.get("chapter_inferred") else ""
+            lines.append(_trunc(
+                f"购装 第{current.get('chapter')}章{inferred}: "
+                + " ".join(parts), 56))
+
     items = rec.get("items") or []
     item_by_name = {i["name"]: i for i in items}
 
@@ -178,6 +209,11 @@ def overlay_text(payload: dict) -> str:
     owned_souvenirs = state.get("owned_souvenirs") or []
     if owned_souvenirs:
         lines.append("已有纪念品: " + _trunc("、".join(owned_souvenirs), 54))
+    # 强化栏常驻一行（v0.2.5），空时不占地方
+    owned_augments = [a for a in (rec.get("owned_augments")
+                                  or state.get("owned_augments") or []) if a]
+    if owned_augments:
+        lines.append("强化: " + _trunc(" · ".join(owned_augments), 54))
     for gap in (rec.get("team_gaps") or [])[:2]:
         lines.append("⚠ " + _trunc(gap, 40))
 

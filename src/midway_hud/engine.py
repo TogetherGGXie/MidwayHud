@@ -9,6 +9,93 @@ from .data_pack import DataPack
 from .models import RunState
 
 
+def active_route(state: RunState, hero: dict | None) -> dict | None:
+    """当前生效路线：锁定名命中 routes 列表则用它，否则第一条。
+
+    数据结构支持多路线（seed 目前每英雄 1 条「通用路线」），
+    锁定名对不上（换英雄/数据更新）时回退第一条，不报错。
+    """
+    if not hero or not hero.get("routes"):
+        return None
+    if state.locked_route:
+        for route in hero["routes"]:
+            if route.get("name") == state.locked_route:
+                return route
+    return hero["routes"][0]
+
+
+def route_status(state: RunState, pack: DataPack) -> dict:
+    """路线锁定状态 + 自动建议（payload 用）。
+
+    未手动锁定时，若开局纪念品（opening_souvenir 或已拥有首件）
+    命中英雄 popular_souvenirs，建议锁定当前路线——只建议、
+    不自动锁，仪表盘一键确认。
+    """
+    hero = pack.hero(state.effective_hero_id)
+    route = active_route(state, hero)
+    opening = state.opening_souvenir or (
+        state.owned_souvenirs[0] if state.owned_souvenirs else "")
+    locked = bool(state.locked_route) and route is not None \
+        and route.get("name") == state.locked_route
+    suggested = None
+    if hero and route and not locked and opening \
+            and opening in hero.get("popular_souvenirs", []):
+        suggested = route.get("name", "")
+    return {
+        "locked": locked,
+        "locked_route": state.locked_route,
+        "active_route": route.get("name", "") if route else "",
+        "routes": [r.get("name", "") for r in (hero or {}).get("routes", [])],
+        "opening_souvenir": opening,
+        "suggested_route": suggested,
+        "suggested_reason": (f"开局纪念品「{opening}」是该英雄热门纪念品，"
+                             "建议锁定路线收束推荐" if suggested else ""),
+    }
+
+
+def chapter_buy_order(route_items: list[str], owned_names,
+                      chapter: int = 0) -> dict:
+    """路线装备按章节拆购买顺序（纯函数）。
+
+    6 件拆 2/2/2（第1章前2、第2章中2、第3章后2）；件数不同
+    时均分三章。chapter 填了用填的；未填按已拥有路线件数推断
+    当前章并标注 chapter_inferred。
+    """
+    owned = set(owned_names or [])
+    items = list(route_items or [])
+    per = max(1, -(-len(items) // 3)) if items else 1
+    chunks = [items[i * per:(i + 1) * per] for i in range(3)]
+    owned_count = sum(1 for name in items if name in owned)
+    next_item = next((name for name in items if name not in owned), None)
+    if chapter and 1 <= chapter <= 3:
+        current, inferred = chapter, False
+    else:
+        current = min(3, owned_count // per + 1) if items else 1
+        inferred = True
+    chapters = []
+    for idx, chunk in enumerate(chunks, start=1):
+        chapters.append({
+            "chapter": idx,
+            "current": idx == current,
+            "items": [{"name": name, "owned": name in owned,
+                       "next": name == next_item} for name in chunk],
+        })
+    return {"chapters": chapters, "current_chapter": current,
+            "chapter_inferred": inferred, "next_item": next_item,
+            "owned_count": owned_count, "total": len(items)}
+
+
+def buy_order(state: RunState, pack: DataPack) -> dict | None:
+    hero = pack.hero(state.effective_hero_id)
+    route = active_route(state, hero)
+    if not route:
+        return None
+    order = chapter_buy_order(route.get("items", []),
+                              owned_item_names(state, pack), state.chapter)
+    order["route"] = route.get("name", "")
+    return order
+
+
 def owned_item_names(state: RunState, pack: DataPack) -> list[str]:
     names = []
     for internal in state.items_internal:
@@ -25,7 +112,9 @@ def recommend_items(state: RunState, pack: DataPack, limit: int = 6) -> list[dic
     if not hero:
         return []
     owned = set(owned_item_names(state, pack))
-    route = hero["routes"][0]["items"]
+    route_entry = active_route(state, hero)
+    route = route_entry["items"] if route_entry else []
+    locked = route_status(state, pack)["locked"]
     results = []
     for idx, name in enumerate(route):
         if name in owned:
@@ -34,6 +123,9 @@ def recommend_items(state: RunState, pack: DataPack, limit: int = 6) -> list[dic
         cost = meta.get("cost") or 0
         score = 100 - idx * 12
         reasons = [f"路线第 {idx + 1} 件"]
+        if locked:
+            score += 15
+            reasons.append(f"已锁定路线「{route_entry.get('name', '')}」，路线内加权")
         if cost:
             if state.gold >= cost:
                 score += 18
@@ -59,13 +151,19 @@ def recommend_items(state: RunState, pack: DataPack, limit: int = 6) -> list[dic
             score += 40
             reasons.append("商店当前有售")
         results.append({"name": name, "score": score, "cost": cost,
-                        "reasons": reasons, "tags": tags})
-    # 商店里有、但不在路线上的装备也提示（避免错过限时特惠）
+                        "reasons": reasons, "tags": tags, "in_route": True})
+    # 商店里有、但不在路线上的装备也提示（避免错过限时特惠）；
+    # 已锁定路线时降权，避免被路线外装备带偏
     for offer in state.shop_offers:
         if offer not in route and offer not in owned:
-            results.append({"name": offer, "score": 30, "cost": (pack.items.get(offer) or {}).get("cost", 0),
-                            "reasons": ["商店当前有售，但不在本路线内，按需考虑"],
-                            "tags": (pack.items.get(offer) or {}).get("tags", [])})
+            score = 10 if locked else 30
+            reason = (f"商店当前有售，但已锁定路线「{route_entry.get('name', '')}」，"
+                      "路线外装备降权" if locked
+                      else "商店当前有售，但不在本路线内，按需考虑")
+            results.append({"name": offer, "score": score, "cost": (pack.items.get(offer) or {}).get("cost", 0),
+                            "reasons": [reason],
+                            "tags": (pack.items.get(offer) or {}).get("tags", []),
+                            "in_route": False})
     results.sort(key=lambda r: -r["score"])
     return results[:limit]
 
@@ -94,6 +192,12 @@ def recommend_souvenirs(state: RunState, pack: DataPack,
         if hero and entry["name_zh"] in hero.get("popular_souvenirs", []):
             score += 10
             reasons.append("社区高难构筑常见选择")
+            if route_status(state, pack)["locked"]:
+                score += 10
+                reasons.append(f"已锁定路线「{state.locked_route}」，路线热门纪念品加权")
+        elif hero and route_status(state, pack)["locked"]:
+            score -= 5
+            reasons.append(f"已锁定路线「{state.locked_route}」，非路线热门纪念品降权")
         synergy = owned_tags.intersection(entry.get("tags", []))
         if synergy:
             score += min(18, 6 * len(synergy))
@@ -127,7 +231,16 @@ def recommend_augments(state: RunState, pack: DataPack) -> list[dict]:
             reasons.append("大招强化优先")
         results.append({"ability": ability.name, "score": score, "reasons": reasons})
     results.sort(key=lambda r: -r["score"])
-    tips = [
+    tips = []
+    owned_augments = [a for a in (state.owned_augments or []) if a]
+    if owned_augments:
+        tips.append(f"强化栏已有 {len(owned_augments)} 个："
+                    + "、".join(owned_augments))
+        for cand in state.augment_candidates or []:
+            if cand and cand in owned_augments:
+                tips.append(f"候选「{cand}」与已镶嵌强化同名，"
+                            "重复镶嵌收益递减（用复制器翻倍核心技能除外）")
+    tips += [
         "强化复制器：给单孔核心技能翻倍，不要浪费在过渡技能上",
         "强化增幅器：插在 4–8 孔主力大件上收益最高",
         "邪异强化：先看负面代价，低命/高难时慎拿",
@@ -161,6 +274,9 @@ def recommend_all(state: RunState, pack: DataPack) -> dict:
         "data_patch": pack.patch,
         "data_generated_at": pack.generated_at,
         "owned_items": owned_item_names(state, pack),
+        "route": route_status(state, pack),
+        "buy_order": buy_order(state, pack),
+        "owned_augments": list(state.owned_augments or []),
         "items": recommend_items(state, pack),
         "souvenirs": recommend_souvenirs(state, pack),
         "augments": recommend_augments(state, pack),

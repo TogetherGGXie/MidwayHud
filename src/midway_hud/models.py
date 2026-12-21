@@ -36,6 +36,12 @@ class RunState:
     round_no: int = 0
     lives: int = -1              # -1=未填
     owned_souvenirs: list = field(default_factory=list)
+    # 路线锁定（v0.2.5）：locked_route 为路线名，空=未锁；
+    # opening_souvenir 为开局纪念品，用于建议锁定
+    locked_route: str = ""
+    opening_souvenir: str = ""
+    # 强化栏（v0.2.5）：已镶嵌强化名，手动确认加入（识别不自动确认）
+    owned_augments: list = field(default_factory=list)
     teammates: list = field(default_factory=list)
     manual_hero_id: str = ""     # 手动选英雄，优先于识别结果
     manual_items: list = field(default_factory=list)     # 中文名
@@ -81,11 +87,31 @@ class StateStore:
         allowed = {"difficulty", "chapter", "round_no", "lives",
                    "owned_souvenirs", "souvenir_candidates", "shop_offers",
                    "teammates", "manual_hero_id", "manual_items", "gold",
-                   "hero_level"}
+                   "hero_level", "locked_route", "opening_souvenir",
+                   "owned_augments"}
         with self._lock:
             for k, v in patch.items():
                 if k in allowed:
                     setattr(self._state, k, v)
+
+    def add_owned_augment(self, name: str) -> bool:
+        """把强化加入强化栏（去重）。返回是否实际新增。"""
+        name = (name or "").strip()
+        if not name:
+            return False
+        with self._lock:
+            if name in self._state.owned_augments:
+                return False
+            self._state.owned_augments.append(name)
+            return True
+
+    def remove_owned_augment(self, name: str) -> bool:
+        name = (name or "").strip()
+        with self._lock:
+            if name not in self._state.owned_augments:
+                return False
+            self._state.owned_augments.remove(name)
+            return True
 
     def reset_run(self) -> None:
         with self._lock:
