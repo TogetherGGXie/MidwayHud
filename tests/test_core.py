@@ -123,7 +123,7 @@ class TestSaveSample(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             app = self._app_with_frame(tmp)
-            result = app.save_sample("shop")
+            result = app.save_sample("shop", delay_sec=0)
             self.assertTrue(result["ok"])
             image = Path(result["path"])
             self.assertTrue(image.is_file())
@@ -143,9 +143,46 @@ class TestSaveSample(unittest.TestCase):
             self.assertFalse(app.save_sample("../../evil")["ok"])
             bare = App(DataPack(load_seed()),
                        samples_dir=Path(tmp) / "samples")
-            result = bare.save_sample("combat")
+            result = bare.save_sample("combat", delay_sec=0)
             self.assertFalse(result["ok"])
             self.assertIn("画面", result["error"])
+
+    def test_save_sample_delay_waits_for_fresh_frame(self):
+        # 点按钮时浏览器盖在游戏上：延迟后只存切回游戏后的新帧
+        import tempfile
+        import threading
+        import time
+        from midway_hud.vision.frame import Frame, load_image
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self._app_with_frame(tmp)
+            collector = app.collector
+
+            def switch_back():
+                time.sleep(0.35)
+                collector.last_frame = Frame(
+                    8, 6, bytes([200, 100, 50]) * 48)
+                collector.last_frame_at = time.time()
+
+            threading.Thread(target=switch_back).start()
+            started = time.time()
+            result = app.save_sample("combat", delay_sec=0.3,
+                                     fresh_timeout_sec=2.0)
+            self.assertTrue(result["ok"], result)
+            self.assertGreaterEqual(time.time() - started, 0.3)
+            saved = load_image(result["path"])
+            self.assertEqual(saved.get(0, 0), (200, 100, 50))
+
+    def test_save_sample_delay_rejects_stale_frame(self):
+        # 延迟后等不到新帧就报错，不存可能被浏览器遮挡的旧帧
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self._app_with_frame(tmp)
+            result = app.save_sample("combat", delay_sec=0.2,
+                                     fresh_timeout_sec=0.3)
+            self.assertFalse(result["ok"])
+            self.assertIn("新", result["error"])
+            self.assertEqual(
+                list((Path(tmp) / "samples").glob("*.png")), [])
 
 
 class TestStateStore(unittest.TestCase):

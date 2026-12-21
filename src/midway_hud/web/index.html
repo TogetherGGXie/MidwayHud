@@ -94,8 +94,10 @@
       模板库需先填充。
     </div>
     <h2 style="margin-top:16px">校准样本（一键存图，不用敲命令）</h2>
-    <div class="note">切到对应界面后点一下，当前画面会存到 exe 同目录的
-      <code>samples\</code> 文件夹（附识别状态说明）。四种界面各存至少一张，
+    <div class="note">点对应按钮后<b>立刻切回游戏</b>并停留在该界面，
+      4 秒后自动保存切回后的画面到 exe 同目录的
+      <code>samples\</code> 文件夹（附识别状态说明；延迟是为了不把
+      浏览器窗口一起存进去）。四种界面各存至少一张，
       然后把整个 <code>samples</code> 文件夹发回即可校准。</div>
     <div>
       <button onclick="saveSample('combat')">存战斗画面</button>
@@ -163,15 +165,26 @@ async function submitSituation(){const patch={manual_hero_id:$('heroSel').value,
   await api('/api/manual',patch);refresh();}
 async function resetRun(){await api('/api/reset',{});refresh();}
 function renderSamples(sm){
-  if(!sm)return;
+  if(!sm||window._sampleBusy)return;
   const parts=Object.entries(sm.labels||{}).map(([k,v])=>
     `${(sm.counts||{})[k]>0?'✓':'○'} ${v} ×${(sm.counts||{})[k]||0}`);
   $('sampleStatus').innerHTML='样本进度：'+parts.join('　')+
     `<br>保存目录：${esc(sm.dir||'')}`;}
 async function saveSample(label){
-  const d=await api('/api/sample',{label});
-  if(d.ok){$('sampleStatus').textContent='已保存 '+d.file;renderSamples(d.samples);}
-  else{$('sampleStatus').innerHTML='<span class="warn">'+esc(d.error||'保存失败')+'</span>';}}
+  if(window._sampleBusy)return;
+  window._sampleBusy=true;
+  let left=4;
+  const tick=()=>{$('sampleStatus').textContent=
+    '请立刻切回游戏并停留在该界面，'+left+' 秒后自动保存…';};
+  tick();
+  const timer=setInterval(()=>{left-=1;if(left>0)tick();},1000);
+  try{
+    const d=await api('/api/sample',{label});
+    window._sampleBusy=false;
+    if(d.ok){$('sampleStatus').textContent='已保存 '+d.file;
+      setTimeout(()=>renderSamples(d.samples),3000);}
+    else{$('sampleStatus').innerHTML='<span class="warn">'+esc(d.error||'保存失败')+'</span>';}
+  }finally{clearInterval(timer);window._sampleBusy=false;}}
 async function refresh(){
   const d=await api('/api/state');const s=d.state,r=d.recommendations;
   const scr=d.screen||{},rec=s.recognition||{};

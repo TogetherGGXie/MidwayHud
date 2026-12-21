@@ -70,6 +70,13 @@ def _parse_roi(text: str, frame) -> tuple[int, int, int, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # 非中文代码页（如 cp1252）的 Windows 控制台打印中文会直接崩，
+    # 统一切 UTF-8 并容错，日志乱码也好过启动失败。
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
     parser = argparse.ArgumentParser(prog="midway-hud",
                                      description="Dota 2 迷乱奇境实时攻略 HUD（纯屏幕识别）")
     parser.add_argument("--version", action="version", version=__version__)

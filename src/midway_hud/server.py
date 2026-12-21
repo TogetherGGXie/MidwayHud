@@ -22,6 +22,11 @@ INDEX_HTML = Path(__file__).parent / "web" / "index.html"
 SAMPLE_LABELS = {"combat": "战斗", "shop": "商店",
                  "souvenir": "选纪念品", "augment": "选强化"}
 
+# 点按钮时仪表盘浏览器通常盖在游戏上方，屏幕捕获抓的是合成画面，
+# 立即存图会把浏览器窗口一起存进去。延迟几秒，等用户切回游戏、
+# 且采集线程抓到延迟之后的新帧，再存。
+SAMPLE_DELAY_SEC = 4.0
+
 
 class App:
     def __init__(self, pack: DataPack, shuffle_exe: str = "",
@@ -45,15 +50,36 @@ class App:
         return {"dir": str(self.samples_dir), "counts": counts,
                 "labels": SAMPLE_LABELS}
 
-    def save_sample(self, label: str) -> dict:
-        """把采集线程最近一帧存为校准样本（PNG + 同名 JSON 说明）。
+    def save_sample(self, label: str,
+                    delay_sec: float = SAMPLE_DELAY_SEC,
+                    fresh_timeout_sec: float = 3.0) -> dict:
+        """延迟后把采集线程的新帧存为校准样本（PNG + 同名 JSON 说明）。
 
         用户在仪表盘点一下即可，不用敲 --capture-sample 命令；
-        JSON 带上当时的识别状态，校准时不用再问分辨率/场景。
+        点完立刻切回游戏，delay_sec 后自动存切回后的画面，避免
+        浏览器窗口遮挡游戏被一起存进去。JSON 带上当时的识别状态，
+        校准时不用再问分辨率/场景。delay_sec=0 时立即存最近一帧
+        （仪表盘在副屏、不遮挡游戏时可用，测试也走这条）。
         """
         if label not in SAMPLE_LABELS:
             return {"ok": False, "error": f"未知样本标签: {label}"}
         collector = self.collector
+        if getattr(collector, "last_frame", None) is None:
+            return {"ok": False,
+                    "error": "还没有可用的游戏画面（屏幕采集未启动或游戏不在前台），"
+                             "进局后再点"}
+        if delay_sec > 0:
+            deadline = time.time() + delay_sec
+            time.sleep(delay_sec)
+            # 只接受延迟结束之后抓到的新帧；等不到说明采集停了，
+            # 宁可报错也不要存一张可能被浏览器遮挡的旧帧。
+            wait_until = deadline + fresh_timeout_sec
+            while getattr(collector, "last_frame_at", 0.0) < deadline:
+                if time.time() >= wait_until:
+                    return {"ok": False,
+                            "error": "延迟后没等到新的游戏画面（采集可能停了），"
+                                     "切回游戏确认仪表盘帧数在涨后再点"}
+                time.sleep(0.05)
         frame = getattr(collector, "last_frame", None)
         age = time.time() - getattr(collector, "last_frame_at", 0.0)
         if frame is None or age > 5.0:
@@ -63,11 +89,16 @@ class App:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         self.samples_dir.mkdir(parents=True, exist_ok=True)
         image_path = self.samples_dir / f"{label}-{stamp}.png"
+        suffix = 2
+        while image_path.exists():
+            image_path = self.samples_dir / f"{label}-{stamp}-{suffix}.png"
+            suffix += 1
         frame.save_png(image_path)
         state = self.store.get()
         meta = {"label": label, "label_zh": SAMPLE_LABELS[label],
                 "saved_at": datetime.now().isoformat(timespec="seconds"),
                 "width": frame.width, "height": frame.height,
+                "delay_sec": delay_sec,
                 "scene": state.scene, "recognition": state.recognition,
                 "hero_id": state.hero_id, "gold": state.gold}
         image_path.with_suffix(".json").write_text(
