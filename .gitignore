@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+build/
+dist/
+*.egg-info/
+data/local/
+logs/
+.midway-hud/
+
+# 本地校准产物：模板图片与截图样本不进仓库
+templates/**/*.bmp
+templates/**/*.png
+templates/**/*.ppm
+samples/
