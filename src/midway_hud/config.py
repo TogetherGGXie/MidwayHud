@@ -71,3 +71,13 @@ class Config:
         if local.is_dir():
             return local
         return config_dir() / "templates"
+
+    def resolve_samples_dir(self) -> Path:
+        """校准样本目录：exe 同目录/samples（frozen），否则 cwd/samples。
+
+        与 templates 同放一处，用户把整个 samples 文件夹发回即可，
+        不需要知道配置目录在哪。目录在保存时才创建。
+        """
+        if getattr(sys, "frozen", False):
+            return Path(sys.executable).resolve().parent / "samples"
+        return Path.cwd() / "samples"

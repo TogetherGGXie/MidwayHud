@@ -105,6 +105,49 @@ class TestServer(unittest.TestCase):
             server.shutdown()
 
 
+class TestSaveSample(unittest.TestCase):
+    def _app_with_frame(self, tmp):
+        import time
+        from midway_hud.vision.frame import Frame
+
+        class FakeCollector:
+            last_frame = Frame(8, 6, bytes([10, 20, 30]) * 48)
+            last_frame_at = time.time()
+
+        app = App(DataPack(load_seed()), collector=FakeCollector(),
+                  samples_dir=Path(tmp) / "samples")
+        app.store.update_screen({"scene": "shop", "gold": 1234})
+        return app
+
+    def test_save_sample_writes_png_and_sidecar(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self._app_with_frame(tmp)
+            result = app.save_sample("shop")
+            self.assertTrue(result["ok"])
+            image = Path(result["path"])
+            self.assertTrue(image.is_file())
+            self.assertEqual(image.suffix, ".png")
+            meta = json.loads(image.with_suffix(".json").read_text(
+                encoding="utf-8"))
+            self.assertEqual(meta["label"], "shop")
+            self.assertEqual((meta["width"], meta["height"]), (8, 6))
+            self.assertEqual(meta["scene"], "shop")
+            self.assertEqual(result["samples"]["counts"]["shop"], 1)
+            self.assertEqual(result["samples"]["counts"]["combat"], 0)
+
+    def test_save_sample_rejects_unknown_label_and_missing_frame(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            app = self._app_with_frame(tmp)
+            self.assertFalse(app.save_sample("../../evil")["ok"])
+            bare = App(DataPack(load_seed()),
+                       samples_dir=Path(tmp) / "samples")
+            result = bare.save_sample("combat")
+            self.assertFalse(result["ok"])
+            self.assertIn("画面", result["error"])
+
+
 class TestStateStore(unittest.TestCase):
     def test_manual_whitelist(self):
         store = StateStore()

@@ -69,8 +69,13 @@ Dota 2「迷乱奇境」（Midway of Madness）实时攻略助手，类似 Dota 
 需要 Python 3.10+（勾选 Add python.exe to PATH），零第三方依赖。
 游戏显示模式改「无边框窗口」。
 
-1. 进一局迷乱奇境（或任意能看到底部 HUD 的画面），在仓库目录运行：
-   `python -m midway_hud --capture-sample samples/combat.bmp`
+1. **一键存图（推荐，不用敲命令）**：启动 MidwayHud 后打开仪表盘
+   `http://127.0.0.1:41906/`，在「校准样本」区，分别切到战斗 / 商店 /
+   选纪念品 / 选强化界面各点一下对应按钮。画面会存到 exe 同目录
+   （源码运行为当前目录）的 `samples/`，每张图附同名 JSON 记录当时
+   识别状态；仪表盘有四种界面的样本进度清单。把整个 `samples`
+   文件夹发回即可校准 ROI 与模板库。
+   命令行兜底：`python -m midway_hud --capture-sample samples/combat.bmp`
    （源码运行先 `set PYTHONPATH=src`，bat 已处理。）
 2. 打开截图确认抓到的是游戏画面；对照各区域位置，若 ROI 偏了，
    在配置目录 `config.json` 的 `roi_overrides` 里按相对坐标

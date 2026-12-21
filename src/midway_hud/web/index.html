@@ -91,10 +91,19 @@
     <button onclick="resetRun()">新一局重置</button>
     <div class="note" style="margin-top:10px">
       纯屏幕识别：游戏用无边框窗口。ROI 为待实机校准初始值，
-      模板库需先填充——校准流程见 README
-      （<code>--capture-sample</code> 存图 → <code>--extract-template</code> 裁图标
-      → <code>--recognize-image</code> 验证）。
+      模板库需先填充。
     </div>
+    <h2 style="margin-top:16px">校准样本（一键存图，不用敲命令）</h2>
+    <div class="note">切到对应界面后点一下，当前画面会存到 exe 同目录的
+      <code>samples\</code> 文件夹（附识别状态说明）。四种界面各存至少一张，
+      然后把整个 <code>samples</code> 文件夹发回即可校准。</div>
+    <div>
+      <button onclick="saveSample('combat')">存战斗画面</button>
+      <button onclick="saveSample('shop')">存商店画面</button>
+      <button onclick="saveSample('souvenir')">存选纪念品画面</button>
+      <button onclick="saveSample('augment')">存选强化画面</button>
+    </div>
+    <div id="sampleStatus" class="note" style="margin-top:6px">样本进度读取中…</div>
     <h2 style="margin-top:16px">识别状态</h2>
     <div id="recognition" class="note">等待识别…</div>
   </section>
@@ -153,6 +162,16 @@ async function submitSituation(){const patch={manual_hero_id:$('heroSel').value,
   if($('goldInput').value!=='')patch.gold=+$('goldInput').value;
   await api('/api/manual',patch);refresh();}
 async function resetRun(){await api('/api/reset',{});refresh();}
+function renderSamples(sm){
+  if(!sm)return;
+  const parts=Object.entries(sm.labels||{}).map(([k,v])=>
+    `${(sm.counts||{})[k]>0?'✓':'○'} ${v} ×${(sm.counts||{})[k]||0}`);
+  $('sampleStatus').innerHTML='样本进度：'+parts.join('　')+
+    `<br>保存目录：${esc(sm.dir||'')}`;}
+async function saveSample(label){
+  const d=await api('/api/sample',{label});
+  if(d.ok){$('sampleStatus').textContent='已保存 '+d.file;renderSamples(d.samples);}
+  else{$('sampleStatus').innerHTML='<span class="warn">'+esc(d.error||'保存失败')+'</span>';}}
 async function refresh(){
   const d=await api('/api/state');const s=d.state,r=d.recommendations;
   const scr=d.screen||{},rec=s.recognition||{};
@@ -165,6 +184,7 @@ async function refresh(){
     `置信度：${esc(Object.entries(rec.confidences||{}).map(([k,v])=>k+'='+v).join(' '))}`+
     (scr.last_error?`<br><span class="warn">${esc(scr.last_error)}</span>`:'');
   $('heroBadge').textContent=r.hero?`${r.hero.name_zh} · ${r.hero.tier} · Lv${s.hero_level||'?'}`:'未识别英雄';
+  renderSamples(d.samples);
   $('goldBadge').textContent='金币 '+s.gold;
   $('dataBadge').textContent=`数据 ${r.data_patch} · ${r.data_generated_at}`;
   $('owned').textContent='已拥有：'+(r.owned_items.join('、')||'无');

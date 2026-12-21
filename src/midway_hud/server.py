@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import json
+import time
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -16,15 +18,62 @@ from .shuffle import CompanionManager, ManualBoard
 
 INDEX_HTML = Path(__file__).parent / "web" / "index.html"
 
+# 校准样本标签白名单：仪表盘一键存图用，文件名即标签，防路径注入
+SAMPLE_LABELS = {"combat": "战斗", "shop": "商店",
+                 "souvenir": "选纪念品", "augment": "选强化"}
+
 
 class App:
     def __init__(self, pack: DataPack, shuffle_exe: str = "",
-                 collector=None) -> None:
+                 collector=None, samples_dir: Path | None = None) -> None:
         self.pack = pack
         self.store = StateStore()
         self.board = ManualBoard()
         self.shuffle = CompanionManager(shuffle_exe)
         self.collector = collector  # ScreenCollector 或 None（--no-screen）
+        self.samples_dir = samples_dir or (Path.cwd() / "samples")
+
+    def samples_status(self) -> dict:
+        counts = {label: 0 for label in SAMPLE_LABELS}
+        try:
+            for path in self.samples_dir.glob("*.png"):
+                label = path.name.split("-", 1)[0]
+                if label in counts:
+                    counts[label] += 1
+        except OSError:
+            pass
+        return {"dir": str(self.samples_dir), "counts": counts,
+                "labels": SAMPLE_LABELS}
+
+    def save_sample(self, label: str) -> dict:
+        """把采集线程最近一帧存为校准样本（PNG + 同名 JSON 说明）。
+
+        用户在仪表盘点一下即可，不用敲 --capture-sample 命令；
+        JSON 带上当时的识别状态，校准时不用再问分辨率/场景。
+        """
+        if label not in SAMPLE_LABELS:
+            return {"ok": False, "error": f"未知样本标签: {label}"}
+        collector = self.collector
+        frame = getattr(collector, "last_frame", None)
+        age = time.time() - getattr(collector, "last_frame_at", 0.0)
+        if frame is None or age > 5.0:
+            return {"ok": False,
+                    "error": "还没有可用的游戏画面（屏幕采集未启动或游戏不在前台），"
+                             "进局后再点"}
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        self.samples_dir.mkdir(parents=True, exist_ok=True)
+        image_path = self.samples_dir / f"{label}-{stamp}.png"
+        frame.save_png(image_path)
+        state = self.store.get()
+        meta = {"label": label, "label_zh": SAMPLE_LABELS[label],
+                "saved_at": datetime.now().isoformat(timespec="seconds"),
+                "width": frame.width, "height": frame.height,
+                "scene": state.scene, "recognition": state.recognition,
+                "hero_id": state.hero_id, "gold": state.gold}
+        image_path.with_suffix(".json").write_text(
+            json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        return {"ok": True, "file": image_path.name,
+                "path": str(image_path), "samples": self.samples_status()}
 
     def state_payload(self) -> dict:
         state = self.store.get()
@@ -35,6 +84,7 @@ class App:
             "board": self.board.to_dict(),
             "screen": (self.collector.status() if self.collector
                        else {"running": False, "last_error": "屏幕采集未启用"}),
+            "samples": self.samples_status(),
         }
 
 
@@ -115,6 +165,9 @@ def make_handler(app: App):
                 self._json(200, app.shuffle.launch())
             elif self.path == "/api/shuffle/stop":
                 self._json(200, app.shuffle.stop())
+            elif self.path == "/api/sample":
+                result = app.save_sample(str(body.get("label", "")))
+                self._json(200 if result["ok"] else 400, result)
             else:
                 self._json(404, {"error": "not found"})
 

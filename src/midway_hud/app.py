@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
               "模板库需用校准工具或图标包填充")
         return 0
 
-    app = App(pack, cfg.shuffle_exe)
+    app = App(pack, cfg.shuffle_exe, samples_dir=cfg.resolve_samples_dir())
 
     if args.demo:
         app.store.update_screen(DEMO_STATE)

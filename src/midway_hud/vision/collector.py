@@ -38,6 +38,8 @@ class ScreenCollector:
         self.last_scene = "unknown"
         self.last_error = ""
         self.last_observation: Observation | None = None
+        self.last_frame: Frame | None = None  # 供仪表盘一键存校准样本
+        self.last_frame_at = 0.0
 
     @property
     def interval(self) -> float:
@@ -58,6 +60,8 @@ class ScreenCollector:
     def step(self) -> Observation:
         """抓一帧并处理（线程循环与测试共用）。"""
         frame = self.capture_fn()
+        self.last_frame = frame
+        self.last_frame_at = time.time()
         obs = self.recognizer.recognize(frame)
         self.frames += 1
         self.last_scene = obs.scene
