@@ -1,19 +1,197 @@
 """置顶悬浮 HUD（tkinter，零依赖）。
 
 Windows：无边框置顶、可拖动、透明度可调；点击不抢游戏焦点
-（WS_EX_NOACTIVATE）。非 Windows 或无显示环境时抛出 OverlayUnavailable，
+（WS_EX_NOACTIVATE）；排除自身出屏幕捕获防识别自污染。
+Ctrl+Alt+H 显示/隐藏。
+
+置顶策略（v0.2.4）：只在创建时设 -topmost 不够——游戏切前台/
+全屏无边框切换会把普通置顶窗压下去。改为每 500ms 用
+SetWindowPos(HWND_TOPMOST, SWP_NOACTIVATE) 重新断言置顶，
+扩展样式同时带 WS_EX_TOPMOST，tkinter 侧 lift() 同步。
+非 Windows 或无显示环境时抛出 OverlayUnavailable，
 由入口降级为仅网页仪表盘。
 """
 from __future__ import annotations
 
 import os
 
+# Win32 常量
+GWL_EXSTYLE = -20
+WS_EX_TOPMOST = 0x00000008
+WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_NOACTIVATE = 0x08000000
+HWND_TOPMOST = -1
+SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
+SWP_NOACTIVATE = 0x0010
+TOPMOST_FLAGS = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+
+TOPMOST_INTERVAL_MS = 500
+HOTKEY_POLL_MS = 150
+VK_CONTROL, VK_MENU, VK_H = 0x11, 0x12, 0x48  # Ctrl / Alt / H
+
+SCENE_ZH = {"combat": "战斗", "shop": "商店", "souvenir": "选纪念品",
+            "augment": "选强化", "unknown": "未知"}
+
 
 class OverlayUnavailable(RuntimeError):
     pass
 
 
+def exstyle_with_hud_flags(style: int) -> int:
+    """在原扩展样式上叠加 HUD 需要的标志（纯函数，便于单测）。"""
+    return style | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+
+
+def assert_topmost(hwnd: int, user32=None) -> bool:
+    """把窗口重新断言为置顶且不抢焦点。失败返回 False 不抛。"""
+    if not hwnd:
+        return False
+    try:
+        if user32 is None:
+            import ctypes
+            user32 = ctypes.windll.user32
+        return bool(user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                         TOPMOST_FLAGS))
+    except Exception:
+        return False
+
+
+def hotkey_pressed(user32) -> bool:
+    """Ctrl+Alt+H 当前是否按下（GetAsyncKeyState 高位）。"""
+    try:
+        return all(user32.GetAsyncKeyState(vk) & 0x8000
+                   for vk in (VK_CONTROL, VK_MENU, VK_H))
+    except Exception:
+        return False
+
+
+def _trunc(text: str, limit: int) -> str:
+    text = str(text or "")
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def _first_reason(entry: dict, limit: int = 26) -> str:
+    reasons = entry.get("reasons") or []
+    return _trunc(reasons[0], limit) if reasons else ""
+
+
+def overlay_text(payload: dict) -> str:
+    """state_payload -> HUD 文本（纯函数，场景感知）。"""
+    state = payload.get("state") or {}
+    rec = payload.get("recommendations") or {}
+    scene = state.get("scene", "unknown")
+    gold = state.get("gold") or 0
+    lines: list[str] = []
+
+    # 顶栏：英雄 · 场景 · 金币 · 章节/难度/生命 · 识别新鲜度
+    hero = rec.get("hero") or {}
+    hero_part = hero.get("name_zh") or "未识别英雄"
+    if hero.get("tier"):
+        hero_part += f"（{hero['tier']}）"
+    if hero.get("roles"):
+        hero_part += "·" + "/".join(hero["roles"][:2])
+    header = [hero_part, SCENE_ZH.get(scene, scene), f"金币 {gold}"]
+    if state.get("chapter"):
+        header.append(f"第{state['chapter']}章")
+    if state.get("difficulty"):
+        header.append(f"难度{state['difficulty']}")
+    if state.get("lives") is not None and state.get("lives", -1) >= 0:
+        header.append(f"生命{state['lives']}")
+    lines.append(" · ".join(header))
+    age = state.get("screen_age_sec")
+    if age is None:
+        lines.append("⚠ 尚无识别帧（进局后自动开始）")
+    elif age > 3:
+        lines.append(f"⚠ 识别停滞 {age:.0f}s（游戏是否在前台？）")
+    else:
+        conf = (state.get("recognition") or {}).get("scene_confidence")
+        lines.append(f"识别 {age:.1f}s 前" +
+                     (f" · 场景置信 {conf}" if conf is not None else ""))
+
+    unknowns = (state.get("recognition") or {}).get("unknowns") or []
+    if unknowns:
+        lines.append("未认清: " + "、".join(unknowns[:4]))
+
+    items = rec.get("items") or []
+    item_by_name = {i["name"]: i for i in items}
+
+    # 场景专区
+    if scene == "souvenir":
+        lines += ["", "纪念品候选（★首选）："]
+        souvenirs = rec.get("souvenirs") or []
+        if not souvenirs:
+            lines.append("  等待识别候选…")
+        for s in souvenirs:
+            mark = "★ " if s.get("pick") else "  "
+            reason = _first_reason(s)
+            lines.append(f"{mark}{s['name']}（{s['score']}）"
+                         + (f" — {reason}" if reason else ""))
+    elif scene == "augment":
+        lines += ["", "强化候选："]
+        candidates = [c for c in (state.get("augment_candidates") or []) if c]
+        if not candidates:
+            lines.append("  等待识别候选…")
+        for name in candidates:
+            lines.append(f"  {name}")
+        for aug in (rec.get("augments") or [])[:3]:
+            reason = _first_reason(aug, 34)
+            if reason:
+                lines.append(f"  · {aug.get('ability', '')}：{reason}")
+    elif scene == "shop":
+        lines += ["", "商店在售（★路线推荐）："]
+        offers = state.get("shop_offers") or []
+        if not offers:
+            lines.append("  等待识别商品…")
+        for name in offers[:12]:
+            entry = item_by_name.get(name)
+            mark = "★ " if entry else "  "
+            cost = (entry or {}).get("cost") or 0
+            if cost:
+                afford = "✓买得起" if gold >= cost else f"还差{cost - gold}"
+                lines.append(f"{mark}{name} {cost}金 {afford}")
+            else:
+                lines.append(f"{mark}{name}（价以游戏内为准）")
+
+    # 装备推荐 top5：价格 / 还差多少 / 第一条理由
+    if items:
+        lines += ["", "下一步装备："]
+        for item in items[:5]:
+            cost = item.get("cost") or 0
+            if cost:
+                money = f"{cost}金" + ("✓" if gold >= cost
+                                        else f" 差{cost - gold}")
+            else:
+                money = "价?"
+            reason = _first_reason(item, 22)
+            lines.append(f"  {item['name']}（{item['score']}）{money}"
+                         + (f" — {reason}" if reason else ""))
+    # 非选择场景也给纪念品推荐速览
+    if scene != "souvenir" and rec.get("souvenirs"):
+        lines += ["", "纪念品推荐：" + "、".join(
+            ("★" if s.get("pick") else "") + f"{s['name']}({s['score']})"
+            for s in rec["souvenirs"][:3])]
+
+    owned_items = rec.get("owned_items") or []
+    if owned_items:
+        lines.append("已有装备: " + _trunc("、".join(owned_items), 56))
+    owned_souvenirs = state.get("owned_souvenirs") or []
+    if owned_souvenirs:
+        lines.append("已有纪念品: " + _trunc("、".join(owned_souvenirs), 54))
+    for gap in (rec.get("team_gaps") or [])[:2]:
+        lines.append("⚠ " + _trunc(gap, 40))
+
+    board = payload.get("board") or {}
+    board_recs = board.get("recommendations") or []
+    if board_recs and any(c != "unknown" for c in board.get("cells") or []):
+        lines += ["", "开箱顺序：" + " → ".join(
+            f"{r['coord']}({r['label']})" for r in board_recs[:6])]
+    return "\n".join(lines)
+
+
 class Overlay:
+    WIDTH = 400
+
     def __init__(self, app, opacity: float = 0.92, x: int = 24, y: int = 120):
         try:
             import tkinter as tk
@@ -33,7 +211,7 @@ class Overlay:
             root.attributes("-alpha", opacity)
         except tk.TclError:
             pass
-        root.geometry(f"340x420+{x}+{y}")
+        root.geometry(f"{self.WIDTH}x420+{x}+{y}")
         root.configure(bg="#171208")
 
         self.title = tk.Label(root, text="MidwayHud", fg="#e8b64c", bg="#171208",
@@ -41,34 +219,100 @@ class Overlay:
         self.title.pack(fill="x", padx=10, pady=(8, 0))
         self.body = tk.Label(root, text="等待屏幕识别…", fg="#f0e6d6", bg="#171208",
                              font=("Microsoft YaHei", 10), anchor="nw",
-                             justify="left", wraplength=320)
+                             justify="left", wraplength=self.WIDTH - 20)
         self.body.pack(fill="both", expand=True, padx=10, pady=6)
-        hint = tk.Label(root, text="拖动标题移动 · 双击关闭 · 详情见本地仪表盘",
+        hint = tk.Label(root, text="拖动标题移动 · Ctrl+Alt+H 隐藏/显示 · 双击关闭",
                         fg="#b8a888", bg="#171208", font=("Microsoft YaHei", 8))
         hint.pack(fill="x", padx=10, pady=(0, 8))
 
         self._drag = (0, 0)
+        self._hwnd: int | None = None
+        self._visible = True
+        self._hotkey_was_down = False
+        self.capture_excluded = False
         self.title.bind("<ButtonPress-1>", self._start_drag)
         self.title.bind("<B1-Motion>", self._on_drag)
         root.bind("<Double-Button-1>", lambda _e: root.destroy())
-        self._apply_no_activate()
+        root.update_idletasks()
+        self._apply_window_styles()
+        self._assert_topmost()
         self._refresh()
+        self.root.after(TOPMOST_INTERVAL_MS, self._topmost_loop)
+        self.root.after(HOTKEY_POLL_MS, self._hotkey_loop)
 
-    def _apply_no_activate(self) -> None:
+    # ---- Windows 窗口样式 / 置顶 ----
+    def _user32(self):
+        import ctypes
+        return ctypes.windll.user32
+
+    def _get_hwnd(self) -> int | None:
+        if self._hwnd:
+            return self._hwnd
         if os.name != "nt":
+            return None
+        try:
+            # overrideredirect 下 winfo_id 是子窗口，顶层 hwnd 在父级
+            hwnd = self._user32().GetParent(self.root.winfo_id())
+            self._hwnd = hwnd or None
+        except Exception:
+            self._hwnd = None
+        return self._hwnd
+
+    def _apply_window_styles(self) -> None:
+        hwnd = self._get_hwnd()
+        if not hwnd:
             return
         try:
-            import ctypes
-            hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id())
-            style = ctypes.windll.user32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
-            # WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
-            ctypes.windll.user32.SetWindowLongW(hwnd, -20, style | 0x08000000 | 0x00000080)
+            user32 = self._user32()
+            style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+            user32.SetWindowLongW(hwnd, GWL_EXSTYLE,
+                                  exstyle_with_hud_flags(style))
             # 排除自身出屏幕捕获，防识别自污染（Win10 2004+，失败则降级：
             # overlay 可能被看到，请勿遮挡商店/三选一/装备栏区域）
             from .vision.capture import exclude_from_capture
             self.capture_excluded = exclude_from_capture(hwnd)
         except Exception:
             pass
+
+    def _assert_topmost(self) -> None:
+        if not self._visible:
+            return
+        try:
+            self.root.attributes("-topmost", True)
+            self.root.lift()
+        except Exception:
+            pass
+        hwnd = self._get_hwnd()
+        if hwnd:
+            assert_topmost(hwnd)
+
+    def _topmost_loop(self) -> None:
+        # 游戏切前台会压掉一次性置顶，每 500ms 重新断言（NOACTIVATE 不抢焦点）
+        try:
+            self._assert_topmost()
+        except Exception:
+            pass
+        self.root.after(TOPMOST_INTERVAL_MS, self._topmost_loop)
+
+    # ---- Ctrl+Alt+H 显示/隐藏（轮询边沿触发，无需 RegisterHotKey）----
+    def _hotkey_loop(self) -> None:
+        try:
+            if os.name == "nt":
+                down = hotkey_pressed(self._user32())
+                if down and not self._hotkey_was_down:
+                    self._toggle_visible()
+                self._hotkey_was_down = down
+        except Exception:
+            pass
+        self.root.after(HOTKEY_POLL_MS, self._hotkey_loop)
+
+    def _toggle_visible(self) -> None:
+        self._visible = not self._visible
+        if self._visible:
+            self.root.deiconify()
+            self._assert_topmost()
+        else:
+            self.root.withdraw()
 
     def _start_drag(self, event) -> None:
         self._drag = (event.x, event.y)
@@ -80,28 +324,16 @@ class Overlay:
 
     def _refresh(self) -> None:
         try:
-            payload = self.app.state_payload()
-            state, rec = payload["state"], payload["recommendations"]
-            hero = rec["hero"]["name_zh"] if rec["hero"] else "未识别英雄"
-            scene = state.get("scene", "unknown")
-            rec_info = state.get("recognition") or {}
-            unknowns = rec_info.get("unknowns") or []
-            lines = [f"{hero} · 金币 {state['gold']} · 场景 {scene}"
-                     f"（置信度 {rec_info.get('scene_confidence', 0)}）", ""]
-            if unknowns:
-                lines += [f"未认清: {'、'.join(unknowns[:4])}", ""]
-            lines.append("下一步装备：")
-            for item in rec["items"][:4]:
-                lines.append(f"  {item['name']}（{item['score']}）")
-            if rec["souvenirs"]:
-                lines += ["", "纪念品推荐："]
-                for s in rec["souvenirs"][:3]:
-                    lines.append(f"  {'★ ' if s.get('pick') else ''}{s['name']}（{s['score']}）")
-            board = payload["board"]["recommendations"]
-            if board and any(c != "unknown" for c in payload["board"]["cells"]):
-                lines += ["", "开箱顺序：" + " → ".join(
-                    f"{r['coord']}({r['label']})" for r in board[:6])]
-            self.body.configure(text="\n".join(lines))
+            text = overlay_text(self.app.state_payload())
+            self.body.configure(text=text)
+            # 高度随内容自适应（估算行高，夹在 220–760 之间不遮太多画面）
+            visual_lines = sum(max(1, (len(line) + 27) // 28)
+                               for line in text.split("\n"))
+            height = max(220, min(760, 64 + visual_lines * 19))
+            if abs(height - self.root.winfo_height()) > 12:
+                self.root.geometry(
+                    f"{self.WIDTH}x{height}+{self.root.winfo_x()}"
+                    f"+{self.root.winfo_y()}")
         except Exception as exc:  # HUD 不能因刷新失败崩掉
             self.body.configure(text=f"刷新失败: {exc}")
         self.root.after(1000, self._refresh)

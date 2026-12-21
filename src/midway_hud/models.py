@@ -25,6 +25,7 @@ class RunState:
     items_internal: list = field(default_factory=list)   # item_* 内部名
     shop_offers: list = field(default_factory=list)      # 中文名
     souvenir_candidates: list = field(default_factory=list)  # 中文名
+    augment_candidates: list = field(default_factory=list)   # 中文名
     recognition: dict = field(default_factory=dict)      # 置信度/未知项
     last_screen_at: float = 0.0
     # 手动补录/修正（屏幕拿不到或识别不准时）
@@ -66,7 +67,8 @@ class StateStore:
 
     def update_screen(self, patch: dict) -> None:
         allowed = {"scene", "hero_id", "gold", "items_internal",
-                   "shop_offers", "souvenir_candidates", "recognition"}
+                   "shop_offers", "souvenir_candidates", "augment_candidates",
+                   "recognition"}
         with self._lock:
             for k, v in patch.items():
                 if k in allowed:

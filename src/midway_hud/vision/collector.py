@@ -103,6 +103,9 @@ class ScreenCollector:
                 entry = self.pack.souvenir(n)
                 names.append(entry["name_zh"] if entry else n)
             out["souvenir_candidates"] = names
+        if "augment_candidates" in patch:
+            out["augment_candidates"] = [
+                n for n in patch["augment_candidates"] if n]
         return out
 
     def _run(self) -> None:

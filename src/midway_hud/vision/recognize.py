@@ -246,7 +246,7 @@ class ObservationFilter:
     """
 
     FIELDS = ("scene", "hero", "gold", "inventory", "shop_items",
-              "souvenir_candidates")
+              "souvenir_candidates", "augment_candidates")
 
     def __init__(self, required: int = 3):
         self.required = max(1, required)
@@ -262,6 +262,7 @@ class ObservationFilter:
             "inventory": tuple(obs.inventory),
             "shop_items": tuple(obs.shop_items),
             "souvenir_candidates": tuple(obs.souvenir_candidates),
+            "augment_candidates": tuple(obs.augment_candidates),
         }
         patch: dict = {}
         for name, value in values.items():
