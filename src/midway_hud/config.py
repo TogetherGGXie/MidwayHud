@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
@@ -53,8 +54,19 @@ class Config:
         return path
 
     def resolve_templates_dir(self) -> Path:
+        """模板目录解析顺序：
+        1. 配置显式指定 templates_dir；
+        2. exe 同目录/templates（PyInstaller frozen 时，用户把模板
+           放 exe 旁边即可，双击运行 cwd 不可控，不能依赖 cwd）；
+        3. 当前工作目录/templates（源码运行，仓库根启动）；
+        4. 配置目录/templates（兜底，校准工具可往里写）。
+        """
         if self.templates_dir:
             return Path(self.templates_dir)
+        if getattr(sys, "frozen", False):
+            exe_local = Path(sys.executable).resolve().parent / "templates"
+            if exe_local.is_dir():
+                return exe_local
         local = Path.cwd() / "templates"
         if local.is_dir():
             return local

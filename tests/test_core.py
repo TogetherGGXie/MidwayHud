@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from midway_hud.config import Config
 from midway_hud.data_pack import DataPack, load_seed, validate, DataPackError
 from midway_hud.engine import recommend_all, recommend_items, recommend_souvenirs
 from midway_hud.models import RunState, StateStore
@@ -111,6 +112,27 @@ class TestStateStore(unittest.TestCase):
         state = store.get()
         self.assertEqual(state.difficulty, 5)
         self.assertEqual(state.hero_id, "")
+
+
+class TestTemplatesDir(unittest.TestCase):
+    def test_frozen_prefers_exe_sibling_templates(self):
+        # exe 版：templates 放 exe 同目录，优先于 cwd
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            exe_dir = Path(tmp) / "app"
+            (exe_dir / "templates").mkdir(parents=True)
+            fake_exe = exe_dir / "MidwayHud.exe"
+            with mock.patch.object(sys, "frozen", True, create=True), \
+                    mock.patch.object(sys, "executable", str(fake_exe)):
+                self.assertEqual(Config().resolve_templates_dir(),
+                                 exe_dir / "templates")
+            # 显式配置优先于 frozen 默认
+            cfg = Config(templates_dir=str(Path(tmp) / "custom"))
+            with mock.patch.object(sys, "frozen", True, create=True), \
+                    mock.patch.object(sys, "executable", str(fake_exe)):
+                self.assertEqual(cfg.resolve_templates_dir(),
+                                 Path(tmp) / "custom")
 
 
 if __name__ == "__main__":

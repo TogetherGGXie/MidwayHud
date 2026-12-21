@@ -32,6 +32,31 @@ Dota 2「迷乱奇境」（Midway of Madness）实时攻略助手，类似 Dota 
 - **数据包可更新**：内置 31 英雄 / 69 纪念品初始校准数据
   （7.42a，2026-12-21）；支持 `--data` 导入与授权馈送适配器。
 
+## exe 版（免装 Python）
+
+不想装 Python 就用单文件 exe：
+
+- **下载**：GitHub Releases 里下载 `MidwayHud.exe`（打 `v*` tag 时
+  自动构建发布）；或在仓库 Actions 页手动运行 `build-exe`
+  workflow，下载 artifact 里的 exe。
+- **自己构建**：Windows 上双击仓库根目录的 `构建exe.bat`
+  （自动装 PyInstaller 并打包，产物 `dist\MidwayHud.exe`）。
+- **运行**：双击 `MidwayHud.exe` 即启动（带控制台窗口看日志，
+  悬浮窗 + 仪表盘照常）。首次启动要解包，慢几秒属正常。
+- **模板库**：把 `templates\` 文件夹放在 exe **同目录**，
+  程序优先读这里（校准流程同下，命令换成 exe 即可）。
+- **SmartScreen 提示**：exe 未做代码签名，Windows 可能弹
+  「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。
+  这是未签名程序的常规提示，不代表有毒；介意的话自己构建。
+- **校准命令**（在 exe 所在目录开终端）：
+
+```powershell
+.\MidwayHud.exe --check
+.\MidwayHud.exe --capture-sample samples\combat.bmp
+.\MidwayHud.exe --recognize-image samples\combat.bmp
+.\MidwayHud.exe --extract-template samples\combat.bmp --roi x,y,w,h --out templates\items\item_x.bmp
+```
+
 ## 诚实标注：校准是必需步骤
 
 **ROI 坐标与模板库尚未在真实游戏画面上验证。** 代码里的 ROI 是
@@ -98,7 +123,7 @@ python -m unittest discover -s tests -v
 - Phase 2：强化三选一识别、章节/难度/生命识别、已拥有纪念品累积追踪
 - Phase 3：校准向导、多分辨率样本回归、置信度可视化
 - 古董配方树与散件级购买建议；授权数据馈送热更新
-- PyInstaller 单文件 exe 发布
+- ~~PyInstaller 单文件 exe 发布~~（已完成：`构建exe.bat` / CI `build-exe`）
 
 ## 许可
 
