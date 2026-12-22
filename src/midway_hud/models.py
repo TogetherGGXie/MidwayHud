@@ -1,9 +1,11 @@
 """局内状态模型。屏幕识别字段与手动修正字段分开标注来源。"""
 from __future__ import annotations
 
+import json
 import threading
 import time
 from dataclasses import dataclass, field, asdict
+from pathlib import Path
 
 
 @dataclass
@@ -21,7 +23,7 @@ class RunState:
     screen_active: bool = False
     scene: str = "unknown"       # combat/shop/souvenir/augment/unknown
     hero_id: str = ""            # npc_dota_hero_*
-    gold: int = 0
+    gold: int | None = None      # None=未知（无数字模板/未手动填），不当 0
     items_internal: list = field(default_factory=list)   # item_* 内部名
     shop_offers: list = field(default_factory=list)      # 中文名
     souvenir_candidates: list = field(default_factory=list)  # 中文名
@@ -58,12 +60,83 @@ class RunState:
         return d
 
 
-class StateStore:
-    """线程安全的状态容器：采集线程写、引擎/界面读。"""
+# 手动登记字段落盘（v0.2.8）：exe 误关/崩溃后重启恢复整局登记。
+# 金币不落盘（识别值瞬时、手动值也很快过期，恢复了反而误导）。
+PERSIST_FIELDS = ("manual_items", "owned_augments", "owned_souvenirs",
+                  "locked_route", "opening_souvenir", "manual_hero_id",
+                  "difficulty", "chapter", "round_no", "lives",
+                  "hero_level", "teammates")
+PERSIST_MAX_AGE_SEC = 12 * 3600
 
-    def __init__(self) -> None:
+
+class StateStore:
+    """线程安全的状态容器：采集线程写、引擎/界面读。
+
+    persist_path 给定时，手动字段变更写 JSON 到该路径、启动时
+    恢复（>12h 过期或文件损坏则忽略，不崩）；reset 清落盘。
+    """
+
+    def __init__(self, persist_path: Path | str | None = None) -> None:
         self._lock = threading.Lock()
         self._state = RunState()
+        self.persist_path = Path(persist_path) if persist_path else None
+        self.persist_error = ""
+        if self.persist_path:
+            self._restore()
+
+    # ---- 落盘 / 恢复 ----
+    def _restore(self) -> None:
+        try:
+            data = json.loads(self.persist_path.read_text(encoding="utf-8"))
+            saved_at = float(data["saved_at"])
+            saved = data["state"]
+            if not isinstance(saved, dict):
+                return
+            age = time.time() - saved_at
+            if age < 0 or age > PERSIST_MAX_AGE_SEC:
+                return  # 过期（或时钟异常）不恢复上一局登记
+            for name in PERSIST_FIELDS:
+                if name not in saved:
+                    continue
+                value = saved[name]
+                current = getattr(self._state, name)
+                if isinstance(current, list):
+                    if isinstance(value, list):
+                        setattr(self._state, name,
+                                [str(v) for v in value if v])
+                elif isinstance(current, str):
+                    if isinstance(value, str):
+                        setattr(self._state, name, value)
+                elif isinstance(current, int) and isinstance(value, int) \
+                        and not isinstance(value, bool):
+                    setattr(self._state, name, value)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass  # 损坏/缺失忽略，干净启动
+
+    def _persist_locked(self) -> None:
+        """调用方须持锁。写失败只记录不抛，落盘不能拖垮 HUD。"""
+        if not self.persist_path:
+            return
+        try:
+            self.persist_path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {"saved_at": time.time(),
+                       "state": {k: getattr(self._state, k)
+                                 for k in PERSIST_FIELDS}}
+            tmp = self.persist_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False),
+                           encoding="utf-8")
+            tmp.replace(self.persist_path)
+            self.persist_error = ""
+        except OSError as exc:
+            self.persist_error = str(exc)
+
+    def _clear_persisted(self) -> None:
+        if not self.persist_path:
+            return
+        try:
+            self.persist_path.unlink(missing_ok=True)
+        except OSError as exc:
+            self.persist_error = str(exc)
 
     def get(self) -> RunState:
         with self._lock:
@@ -91,8 +164,35 @@ class StateStore:
                    "owned_augments"}
         with self._lock:
             for k, v in patch.items():
-                if k in allowed:
-                    setattr(self._state, k, v)
+                if k not in allowed:
+                    continue
+                if k == "gold":
+                    # 手动金币：None=清回未知；数字容错转 int，垃圾值忽略
+                    if v is None:
+                        self._state.gold = None
+                    else:
+                        try:
+                            self._state.gold = max(0, int(v))
+                        except (TypeError, ValueError):
+                            pass
+                    continue
+                setattr(self._state, k, v)
+            self._persist_locked()
+
+    def add_owned_souvenir(self, name: str) -> bool:
+        """确认选中的纪念品加入已拥有（去重）；首件自动填开局纪念品。"""
+        name = (name or "").strip()
+        if not name:
+            return False
+        with self._lock:
+            if name in self._state.owned_souvenirs:
+                return False
+            if not self._state.owned_souvenirs \
+                    and not self._state.opening_souvenir:
+                self._state.opening_souvenir = name
+            self._state.owned_souvenirs.append(name)
+            self._persist_locked()
+            return True
 
     def add_owned_augment(self, name: str) -> bool:
         """把强化加入强化栏（去重）。返回是否实际新增。"""
@@ -103,6 +203,7 @@ class StateStore:
             if name in self._state.owned_augments:
                 return False
             self._state.owned_augments.append(name)
+            self._persist_locked()
             return True
 
     def remove_owned_augment(self, name: str) -> bool:
@@ -111,6 +212,7 @@ class StateStore:
             if name not in self._state.owned_augments:
                 return False
             self._state.owned_augments.remove(name)
+            self._persist_locked()
             return True
 
     def add_manual_item(self, name: str) -> bool:
@@ -126,6 +228,7 @@ class StateStore:
             if name in self._state.manual_items:
                 return False
             self._state.manual_items.append(name)
+            self._persist_locked()
             return True
 
     def remove_manual_item(self, name: str) -> bool:
@@ -134,6 +237,7 @@ class StateStore:
             if name not in self._state.manual_items:
                 return False
             self._state.manual_items.remove(name)
+            self._persist_locked()
             return True
 
     def reset_run(self) -> None:
@@ -141,3 +245,4 @@ class StateStore:
             keep = {k: getattr(self._state, k)
                     for k in ("difficulty", "manual_hero_id", "screen_active")}
             self._state = RunState(**keep)
+            self._clear_persisted()

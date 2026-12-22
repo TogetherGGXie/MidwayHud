@@ -50,6 +50,17 @@ def build_pack(cfg: Config, data_file: str = "") -> DataPack:
     return DataPack(load_seed())
 
 
+def existing_instance(port: int) -> bool:
+    """端口上是否已有 MidwayHud 在跑（探 /health，v0.2.8 单实例）。"""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/health", timeout=1.0) as resp:
+            return resp.status == 200 and b'"ok"' in resp.read()
+    except Exception:
+        return False
+
+
 def build_recognizer(cfg: Config, templates_dir: str = "") -> Recognizer:
     root = Path(templates_dir) if templates_dir else cfg.resolve_templates_dir()
     library = TemplateLibrary(root, threshold=cfg.match_threshold)
@@ -169,7 +180,10 @@ def main(argv: list[str] | None = None) -> int:
               "模板库需用校准工具或图标包填充")
         return 0
 
-    app = App(pack, cfg.shuffle_exe, samples_dir=cfg.resolve_samples_dir())
+    app = App(pack, cfg.shuffle_exe, samples_dir=cfg.resolve_samples_dir(),
+              # demo 不落盘，避免模拟数据覆盖真实局内登记
+              persist_path=None if args.demo
+              else config_dir() / "run_state.json")
 
     if args.demo:
         app.store.update_screen(DEMO_STATE)
@@ -179,6 +193,21 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(recommend_all(state, pack),
                          ensure_ascii=False, indent=2))
         return 0
+
+    # 单实例（v0.2.8）：先绑端口再启动采集，双击两次 exe 时
+    # 第二个不崩、不重复采集，提示并打开已有仪表盘。
+    url = f"http://127.0.0.1:{port}/"
+    try:
+        server = serve(app, port)
+    except OSError:
+        if existing_instance(port):
+            print(f"[MidwayHud] 已在运行，打开已有仪表盘 {url}")
+            webbrowser.open(url)
+            return 0
+        print(f"[MidwayHud] 端口 {port} 被其他程序占用，"
+              "改 config.json 的 port 或关掉占用程序后重试",
+              file=sys.stderr)
+        return 1
 
     collector = None
     if not args.no_screen:
@@ -195,10 +224,8 @@ def main(argv: list[str] | None = None) -> int:
             print("[MidwayHud] 非 Windows 环境，屏幕采集不可用；"
                   "仅运行仪表盘（手动修正）")
 
-    server = serve(app, port)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    url = f"http://127.0.0.1:{port}/"
     print(f"[MidwayHud] 仪表盘 {url} · Ctrl+C 退出")
     if args.open:
         webbrowser.open(url)

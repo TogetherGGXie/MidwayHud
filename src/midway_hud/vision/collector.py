@@ -96,17 +96,24 @@ class ScreenCollector:
                 self.pack.item_name_zh(n) or n
                 for n in patch["shop_items"] if n]
         if "souvenir_candidates" in patch:
+            # 保留卡位：未认清的卡留 None 占位，Ctrl+Alt+1/2/3
+            # 才能对应到第 N 张卡（v0.2.8）
             names = []
             for n in patch["souvenir_candidates"]:
                 if not n:
+                    names.append(None)
                     continue
                 entry = self.pack.souvenir(n)
                 names.append(entry["name_zh"] if entry else n)
             out["souvenir_candidates"] = names
         if "augment_candidates" in patch:
-            out["augment_candidates"] = [
-                n for n in patch["augment_candidates"] if n]
+            out["augment_candidates"] = list(patch["augment_candidates"])
         return out
+
+    def reset_filter(self) -> None:
+        """新一局：清投票滤波，让同英雄/同候选能重新提交。"""
+        self.filter.reset()
+        self.last_scene = "unknown"
 
     def _run(self) -> None:
         while not self._stop.is_set():

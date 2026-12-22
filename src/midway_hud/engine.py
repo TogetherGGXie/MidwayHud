@@ -129,7 +129,7 @@ def recommend_items(state: RunState, pack: DataPack, limit: int = 6) -> list[dic
         if locked:
             score += 15
             reasons.append(f"已锁定路线「{route_entry.get('name', '')}」，路线内加权")
-        if cost:
+        if cost and state.gold is not None:
             if state.gold >= cost:
                 score += 18
                 reasons.append(f"金币足够（{state.gold} ≥ {cost}），商店刷出立刻买")
@@ -138,6 +138,9 @@ def recommend_items(state: RunState, pack: DataPack, limit: int = 6) -> list[dic
                 reasons.append(f"还差 {cost - state.gold} 金，优先买它的散件占位")
             else:
                 reasons.append(f"还差 {cost - state.gold} 金，先攒钱/买散件")
+        elif cost:
+            # 金币未知（v0.2.8）：不显示差价、不参与打分，不当 0 金
+            reasons.append(f"{cost} 金（金币未知，仪表盘手动填后显示差价）")
         else:
             reasons.append("价格以游戏内为准")
         tags = meta.get("tags", [])
@@ -182,6 +185,8 @@ def recommend_souvenirs(state: RunState, pack: DataPack,
             owned_tags.update(entry.get("tags", []))
     results = []
     for name in names:
+        if not name:
+            continue  # 未认清卡位（None 占位）不参与打分
         entry = pack.souvenir(name)
         if not entry:
             results.append({"name": name, "score": 40, "known": False,

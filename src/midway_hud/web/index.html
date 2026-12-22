@@ -73,15 +73,17 @@
     <button onclick="unlockRoute()">解锁</button>
     <div id="buyOrder" style="margin-top:10px"></div>
     <div class="note">买了路线装就点它标记已拥有（再点取消），
-      清单打勾、「下一件」和推荐随即推进；装备栏识别校准后将自动打勾。</div>
+      清单打勾、「下一件」和推荐随即推进；装备栏识别校准后将自动打勾。
+      局内快捷键：Ctrl+Alt+B 标记下一件已买、Ctrl+Alt+L 接受路线锁定建议、
+      Ctrl+Alt+1/2/3 确认当前场景第 N 张候选、Ctrl+Alt+H 显示/隐藏 HUD。</div>
     <label>手动添加已拥有装备（非路线也可以）</label>
     <input id="itemInput" list="itemList" placeholder="输入装备名">
     <datalist id="itemList"></datalist>
     <button onclick="addItem($('itemInput').value)">加入已拥有</button>
     <div id="manualItems" style="margin-top:6px"></div>
     <h2 style="margin-top:16px">强化栏（已镶嵌）</h2>
-    <div class="note">识别到强化候选后，点候选旁的「加入」确认你选的那张；
-      识别不会自动确认。也可以手动添加。</div>
+    <div class="note">识别到强化候选后，点候选旁的「加入」确认你选的那张，
+      或局内按 Ctrl+Alt+1/2/3 确认对应卡；识别不会自动确认。也可以手动添加。</div>
     <div id="augmentCandidates" style="margin-top:6px"></div>
     <div id="ownedAugments" style="margin-top:6px"></div>
     <label>手动添加强化</label>
@@ -91,7 +93,8 @@
 
   <section>
     <h2>纪念品三选一</h2>
-    <div class="note">屏幕识别自动填入三选一候选；认错/未认清时在这里手动修正（支持中英文搜索）。</div>
+    <div class="note">屏幕识别自动填入三选一候选；选完局内按 Ctrl+Alt+1/2/3
+      确认对应卡（首件自动记为开局纪念品）；认错/未认清时在这里手动修正。</div>
     <label>候选 1</label><input id="cand1" list="souvenirList" placeholder="输入纪念品名">
     <label>候选 2</label><input id="cand2" list="souvenirList">
     <label>候选 3</label><input id="cand3" list="souvenirList">
@@ -235,10 +238,11 @@ function renderRoute(s,r){
       `<div class="rec"><span class="name">${esc(n)}</span> `+
       `<button onclick="removeItem('${esc(n).replace(/'/g,"\\'")}')">移除</button></div>`).join(''):
     '<div class="note">手动已拥有为空</div>';
-  const cands=(s.augment_candidates||[]).filter(Boolean);
-  $('augmentCandidates').innerHTML=cands.length?
-    '<div class="note">当前强化候选（点加入确认所选）：</div>'+cands.map(n=>
-      `<button onclick="addAugment('${esc(n).replace(/'/g,"\\'")}')">加入「${esc(n)}」</button>`).join(''):
+  const cands=s.augment_candidates||[];
+  $('augmentCandidates').innerHTML=cands.some(Boolean)?
+    '<div class="note">当前强化候选（点加入确认所选）：</div>'+cands.map((n,i)=>n?
+      `<button onclick="addAugment('${esc(n).replace(/'/g,"\\'")}')">加入第${i+1}张「${esc(n)}」</button>`:
+      `<span class="note">第${i+1}张未认清</span>`).join(''):
     '<div class="note">当前无强化候选</div>';
   const owned=r.owned_augments||s.owned_augments||[];
   $('ownedAugments').innerHTML=owned.length?owned.map(n=>
@@ -280,7 +284,7 @@ async function refresh(){
     (scr.last_error?`<br><span class="warn">${esc(scr.last_error)}</span>`:'');
   $('heroBadge').textContent=r.hero?`${r.hero.name_zh} · ${r.hero.tier} · Lv${s.hero_level||'?'}`:'未识别英雄';
   renderSamples(d.samples);
-  $('goldBadge').textContent='金币 '+s.gold;
+  $('goldBadge').textContent='金币 '+(s.gold??'?');
   $('dataBadge').textContent=`数据 ${r.data_patch} · ${r.data_generated_at}`;
   $('owned').textContent='已拥有：'+(r.owned_items.join('、')||'无');
   $('items').innerHTML=recHtml(r.items,'name');

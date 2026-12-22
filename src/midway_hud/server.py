@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .data_pack import DataPack
-from .engine import buy_order, recommend_all
+from .engine import buy_order, recommend_all, route_status
 from .models import StateStore
 from .shuffle import CompanionManager, ManualBoard
 
@@ -30,9 +30,10 @@ SAMPLE_DELAY_SEC = 4.0
 
 class App:
     def __init__(self, pack: DataPack, shuffle_exe: str = "",
-                 collector=None, samples_dir: Path | None = None) -> None:
+                 collector=None, samples_dir: Path | None = None,
+                 persist_path: Path | None = None) -> None:
         self.pack = pack
-        self.store = StateStore()
+        self.store = StateStore(persist_path=persist_path)
         self.board = ManualBoard()
         self.shuffle = CompanionManager(shuffle_exe)
         self.collector = collector  # ScreenCollector 或 None（--no-screen）
@@ -117,6 +118,49 @@ class App:
         if not next_item:
             return None
         return next_item if self.store.add_manual_item(next_item) else None
+
+    def confirm_candidate(self, index: int) -> str | None:
+        """确认当前选择场景第 index+1 张候选（Ctrl+Alt+1/2/3，v0.2.8）。
+
+        纪念品→已拥有（首件自动填开局纪念品）；强化→强化栏。
+        非选择场景/卡位不存在/未认清（None）/已登记时不改状态，
+        返回 None；成功返回候选名。
+        """
+        state = self.store.get()
+        if state.scene == "souvenir":
+            candidates, add = state.souvenir_candidates, \
+                self.store.add_owned_souvenir
+        elif state.scene == "augment":
+            candidates, add = state.augment_candidates, \
+                self.store.add_owned_augment
+        else:
+            return None
+        if not 0 <= index < len(candidates):
+            return None
+        name = candidates[index]
+        if not name:
+            return None
+        return name if add(name) else None
+
+    def accept_route_suggestion(self) -> str | None:
+        """接受路线锁定建议（Ctrl+Alt+L，v0.2.8）。无建议不改状态。"""
+        status = route_status(self.store.get(), self.pack)
+        suggested = status.get("suggested_route")
+        if not suggested:
+            return None
+        patch = {"locked_route": suggested}
+        if status.get("opening_souvenir"):
+            patch["opening_souvenir"] = status["opening_souvenir"]
+        self.store.update_manual(patch)
+        return suggested
+
+    def reset_run(self) -> None:
+        """新一局：清状态+落盘+棋盘，并重置采集投票滤波，
+        否则同英雄 patch 永不重发（v0.2.8）。"""
+        self.store.reset_run()
+        self.board = ManualBoard()
+        if self.collector is not None:
+            self.collector.reset_filter()
 
     def state_payload(self) -> dict:
         state = self.store.get()
@@ -218,8 +262,7 @@ def make_handler(app: App):
                     return
                 self._json(200, app.state_payload())
             elif self.path == "/api/reset":
-                app.store.reset_run()
-                app.board = ManualBoard()
+                app.reset_run()
                 self._json(200, app.state_payload())
             elif self.path == "/api/board/mark":
                 try:

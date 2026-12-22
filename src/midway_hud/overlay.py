@@ -28,7 +28,9 @@ TOPMOST_FLAGS = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
 
 TOPMOST_INTERVAL_MS = 500
 HOTKEY_POLL_MS = 150
-VK_CONTROL, VK_MENU, VK_H, VK_B = 0x11, 0x12, 0x48, 0x42  # Ctrl/Alt/H/B
+VK_CONTROL, VK_MENU = 0x11, 0x12
+VK_H, VK_B, VK_L = 0x48, 0x42, 0x4C
+VK_1, VK_2, VK_3 = 0x31, 0x32, 0x33
 
 SCENE_ZH = {"combat": "战斗", "shop": "商店", "souvenir": "选纪念品",
             "augment": "选强化", "unknown": "未知"}
@@ -81,7 +83,7 @@ def overlay_text(payload: dict) -> str:
     state = payload.get("state") or {}
     rec = payload.get("recommendations") or {}
     scene = state.get("scene", "unknown")
-    gold = state.get("gold") or 0
+    gold = state.get("gold")  # None=未知，显示 ? 且不算差价（v0.2.8）
     lines: list[str] = []
 
     # 顶栏：英雄 · 场景 · 金币 · 章节/难度/生命 · 识别新鲜度
@@ -91,7 +93,8 @@ def overlay_text(payload: dict) -> str:
         hero_part += f"（{hero['tier']}）"
     if hero.get("roles"):
         hero_part += "·" + "/".join(hero["roles"][:2])
-    header = [hero_part, SCENE_ZH.get(scene, scene), f"金币 {gold}"]
+    header = [hero_part, SCENE_ZH.get(scene, scene),
+              f"金币 {gold if gold is not None else '?'}"]
     if state.get("chapter"):
         header.append(f"第{state['chapter']}章")
     if state.get("difficulty"):
@@ -123,7 +126,7 @@ def overlay_text(payload: dict) -> str:
     elif route.get("suggested_route"):
         lines.append(_trunc(
             f"建议锁定路线「{route['suggested_route']}」"
-            f"（开局 {route.get('opening_souvenir', '')} 命中热门，仪表盘一键锁）",
+            f"（开局 {route.get('opening_souvenir', '')} 命中热门，Ctrl+Alt+L 锁定）",
             52))
 
     # 章节购买进度（v0.2.5）：当前章两件，✓已拥有 / ←下件
@@ -149,22 +152,27 @@ def overlay_text(payload: dict) -> str:
 
     # 场景专区
     if scene == "souvenir":
-        lines += ["", "纪念品候选（★首选）："]
+        lines += ["", "纪念品候选（★首选，Ctrl+Alt+1/2/3 确认对应卡）："]
         souvenirs = rec.get("souvenirs") or []
         if not souvenirs:
             lines.append("  等待识别候选…")
+        unknown_slots = [i + 1 for i, c in enumerate(
+            state.get("souvenir_candidates") or []) if not c]
+        if unknown_slots:
+            lines.append("  未认清卡位: "
+                         + "、".join(f"第{i}张" for i in unknown_slots))
         for s in souvenirs:
             mark = "★ " if s.get("pick") else "  "
             reason = _first_reason(s)
             lines.append(f"{mark}{s['name']}（{s['score']}）"
                          + (f" — {reason}" if reason else ""))
     elif scene == "augment":
-        lines += ["", "强化候选："]
-        candidates = [c for c in (state.get("augment_candidates") or []) if c]
-        if not candidates:
+        lines += ["", "强化候选（Ctrl+Alt+1/2/3 确认对应卡）："]
+        candidates = state.get("augment_candidates") or []
+        if not any(candidates):
             lines.append("  等待识别候选…")
-        for name in candidates:
-            lines.append(f"  {name}")
+        for i, name in enumerate(candidates, start=1):
+            lines.append(f"  {i}. {name or '未认清'}")
         for aug in (rec.get("augments") or [])[:3]:
             reason = _first_reason(aug, 34)
             if reason:
@@ -178,9 +186,11 @@ def overlay_text(payload: dict) -> str:
             entry = item_by_name.get(name)
             mark = "★ " if entry else "  "
             cost = (entry or {}).get("cost") or 0
-            if cost:
+            if cost and gold is not None:
                 afford = "✓买得起" if gold >= cost else f"还差{cost - gold}"
                 lines.append(f"{mark}{name} {cost}金 {afford}")
+            elif cost:
+                lines.append(f"{mark}{name} {cost}金")
             else:
                 lines.append(f"{mark}{name}（价以游戏内为准）")
 
@@ -190,7 +200,8 @@ def overlay_text(payload: dict) -> str:
         for item in items[:5]:
             cost = item.get("cost") or 0
             if cost:
-                money = f"{cost}金" + ("✓" if gold >= cost
+                money = f"{cost}金" + ("" if gold is None else
+                                        "✓" if gold >= cost
                                         else f" 差{cost - gold}")
             else:
                 money = "价?"
@@ -257,15 +268,14 @@ class Overlay:
                              font=("Microsoft YaHei", 10), anchor="nw",
                              justify="left", wraplength=self.WIDTH - 20)
         self.body.pack(fill="both", expand=True, padx=10, pady=6)
-        hint = tk.Label(root, text="Ctrl+Alt+B 标记下一件已买 · Ctrl+Alt+H 隐藏/显示 · 拖动标题移动",
+        hint = tk.Label(root, text="Ctrl+Alt+1/2/3确认候选 · B已买 · L锁路线 · H隐藏 · 拖标题移动",
                         fg="#b8a888", bg="#171208", font=("Microsoft YaHei", 8))
         hint.pack(fill="x", padx=10, pady=(0, 8))
 
         self._drag = (0, 0)
         self._hwnd: int | None = None
         self._visible = True
-        self._hotkey_was_down = False
-        self._buy_hotkey_was_down = False
+        self._hotkey_was_down: dict[int, bool] = {}
         self.capture_excluded = False
         self.title.bind("<ButtonPress-1>", self._start_drag)
         self.title.bind("<B1-Motion>", self._on_drag)
@@ -332,21 +342,35 @@ class Overlay:
         self.root.after(TOPMOST_INTERVAL_MS, self._topmost_loop)
 
     # ---- 快捷键（轮询边沿触发，无需 RegisterHotKey）----
-    # Ctrl+Alt+H 显示/隐藏；Ctrl+Alt+B 标记「下一件」已买，
-    # 局内买完不用切出游戏去仪表盘点选（v0.2.6 点选的局内入口）
+    # Ctrl+Alt+H 显示/隐藏；B 标记「下一件」已买（v0.2.7）；
+    # 1/2/3 确认当前场景第 N 张候选、L 接受路线锁定建议
+    # （v0.2.8），局内不用切出游戏去仪表盘点选。每键独立边沿，
+    # 按住不连发。
+    def _hotkey_actions(self):
+        app = self.app
+        return [
+            (VK_H, self._toggle_visible),
+            (VK_B, lambda: app.mark_next_route_item()
+             and self._refresh_now()),
+            (VK_1, lambda: app.confirm_candidate(0)
+             and self._refresh_now()),
+            (VK_2, lambda: app.confirm_candidate(1)
+             and self._refresh_now()),
+            (VK_3, lambda: app.confirm_candidate(2)
+             and self._refresh_now()),
+            (VK_L, lambda: app.accept_route_suggestion()
+             and self._refresh_now()),
+        ]
+
     def _hotkey_loop(self) -> None:
         try:
             if os.name == "nt":
                 user32 = self._user32()
-                down = hotkey_pressed(user32, VK_H)
-                if down and not self._hotkey_was_down:
-                    self._toggle_visible()
-                self._hotkey_was_down = down
-                buy_down = hotkey_pressed(user32, VK_B)
-                if buy_down and not self._buy_hotkey_was_down:
-                    if self.app.mark_next_route_item():
-                        self._refresh_now()
-                self._buy_hotkey_was_down = buy_down
+                for vk, action in self._hotkey_actions():
+                    down = hotkey_pressed(user32, vk)
+                    if down and not self._hotkey_was_down.get(vk, False):
+                        action()
+                    self._hotkey_was_down[vk] = down
         except Exception:
             pass
         self.root.after(HOTKEY_POLL_MS, self._hotkey_loop)

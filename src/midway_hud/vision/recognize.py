@@ -247,11 +247,31 @@ class ObservationFilter:
 
     FIELDS = ("scene", "hero", "gold", "inventory", "shop_items",
               "souvenir_candidates", "augment_candidates")
+    # 场景专属字段：离开对应场景必须清掉，否则旧候选/货架会
+    # 一直留在状态里被引擎当当前画面算（v0.2.8 修过期候选）
+    SCENE_FIELDS = {"shop": "shop_items", "souvenir": "souvenir_candidates",
+                    "augment": "augment_candidates"}
 
     def __init__(self, required: int = 3):
         self.required = max(1, required)
         self._pending: dict[str, tuple] = {}
         self.committed: dict[str, object] = {}
+
+    def reset(self) -> None:
+        """新一局重置：清投票与已提交值，否则同英雄/同候选的
+        patch 永不重发，状态一直为空（v0.2.8）。"""
+        self._pending.clear()
+        self.committed.clear()
+
+    def _clear_stale_scene_fields(self, scene: str, patch: dict) -> None:
+        keep = self.SCENE_FIELDS.get(scene)
+        for field_name in self.SCENE_FIELDS.values():
+            if field_name == keep:
+                continue
+            self._pending.pop(field_name, None)
+            if self.committed.get(field_name):
+                self.committed[field_name] = ()
+                patch[field_name] = []
 
     def apply(self, obs: Observation) -> dict:
         """喂一帧观察，返回本次新提交的字段补丁（可能为空）。"""
@@ -277,4 +297,6 @@ class ObservationFilter:
             if count >= self.required and self.committed.get(name) != value:
                 self.committed[name] = value
                 patch[name] = list(value) if isinstance(value, tuple) else value
+                if name == "scene":
+                    self._clear_stale_scene_fields(value, patch)
         return patch
