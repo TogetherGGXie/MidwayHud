@@ -106,7 +106,9 @@ class ScreenCollector:
                 names.append(entry["name_zh"] if entry else n)
             out["souvenir_candidates"] = names
         if "augment_candidates" in patch:
-            out["augment_candidates"] = list(patch["augment_candidates"])
+            out["augment_candidates"] = [
+                (self.pack.augment_name_zh(n) or n) if n else None
+                for n in patch["augment_candidates"]]
         return out
 
     def reset_filter(self) -> None:

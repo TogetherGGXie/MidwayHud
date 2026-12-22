@@ -51,6 +51,132 @@ def load_feed(url: str, timeout: float = 10.0) -> dict:
         return validate(json.loads(response.read().decode("utf-8")))
 
 
+def merge_catalog(data: dict, catalog: dict) -> dict:
+    """把本地提取目录合并进 seed（v0.3.0）。
+
+    策略：seed 保留路线/评分/梯队（自有判断），提取目录补全
+    名称/真实价格/配方/英雄池并新增全量条目。价格为 0 的
+    路线装被真实价格填充；纪念品中文名补齐时同步改
+    popular_souvenirs 引用，避免断链。
+    """
+    import copy
+    merged = copy.deepcopy(data)
+    cat_items = catalog.get("items", {}) or {}
+    cat_souvenirs = catalog.get("souvenirs", {}) or {}
+    cat_augments = catalog.get("augments", {}) or {}
+    cat_heroes = catalog.get("heroes", {}) or {}
+
+    # ---- 装备
+    by_internal = {meta["internal"]: name
+                   for name, meta in merged["items"].items()
+                   if meta.get("internal")}
+    by_en = {}
+    for internal, record in cat_items.items():
+        if record.get("name_en"):
+            by_en[record["name_en"].lower()] = (internal, record)
+    for name, meta in merged["items"].items():
+        hit = None
+        if meta.get("internal") in cat_items:
+            hit = (meta["internal"], cat_items[meta["internal"]])
+        elif name.lower() in by_en:
+            hit = by_en[name.lower()]
+        else:
+            for internal, record in cat_items.items():
+                if record.get("name_zh") == name:
+                    hit = (internal, record)
+                    break
+        if hit:
+            internal, record = hit
+            meta["internal"] = meta.get("internal") or internal
+            if not meta.get("cost") and record.get("cost"):
+                meta["cost"] = record["cost"]
+            if record.get("recipe"):
+                meta["recipe"] = record["recipe"]
+            if record.get("slots"):
+                meta["slots"] = record["slots"]
+            by_internal[internal] = name
+    for internal, record in cat_items.items():
+        if internal in by_internal:
+            continue
+        display = record.get("name_zh") or record.get("name_en") or internal
+        if display in merged["items"]:
+            continue
+        merged["items"][display] = {
+            "internal": internal, "cost": record.get("cost") or 0,
+            "tags": [], "recipe": record.get("recipe", []),
+            "slots": record.get("slots"),
+            "antique": bool(record.get("antique")),
+            "source": "catalog",
+        }
+
+    # ---- 纪念品
+    rename: dict[str, str] = {}
+    existing = {s["name_zh"]: s for s in merged["souvenirs"]}
+    existing_en = {s["name_en"].lower(): s for s in merged["souvenirs"]}
+    for internal, record in cat_souvenirs.items():
+        entry = None
+        if record.get("name_zh") in existing:
+            entry = existing[record["name_zh"]]
+        elif record.get("name_en") and \
+                record["name_en"].lower() in existing_en:
+            entry = existing_en[record["name_en"].lower()]
+        if entry is not None:
+            entry["internal"] = internal
+            if record.get("heroes"):
+                entry["heroes"] = record["heroes"]
+            # seed 里中文名缺失（=英文名）时用提取中文名替换
+            if record.get("name_zh") and \
+                    entry["name_zh"] == entry["name_en"] and \
+                    record["name_zh"] != entry["name_zh"]:
+                rename[entry["name_zh"]] = record["name_zh"]
+                entry["name_zh"] = record["name_zh"]
+            continue
+        display_zh = record.get("name_zh") or record.get("name_en") \
+            or internal
+        if display_zh in existing:
+            continue
+        new_entry = {
+            "name_zh": display_zh,
+            "name_en": record.get("name_en") or display_zh,
+            "internal": internal,
+            "heroes": record.get("heroes", []),
+            "tags": [], "base_score": 55, "source": "catalog",
+        }
+        merged["souvenirs"].append(new_entry)
+        existing[display_zh] = new_entry
+    if rename:
+        for hero in merged["heroes"]:
+            hero["popular_souvenirs"] = [
+                rename.get(name, name)
+                for name in hero.get("popular_souvenirs", [])]
+
+    # ---- 强化（名称映射用，不编造分级）
+    augments = {}
+    for internal, record in cat_augments.items():
+        display = record.get("name_zh") or record.get("name_en") or internal
+        augments[display] = {"internal": internal,
+                             "name_en": record.get("name_en", ""),
+                             "kind": record.get("kind", "affix")}
+    merged["augments"] = augments
+
+    # ---- 英雄池
+    for hero in merged["heroes"]:
+        record = cat_heroes.get(hero["id"])
+        if record:
+            hero["pool_items"] = record.get("pool_items", [])
+            hero["pool_souvenirs"] = record.get("pool_souvenirs", [])
+            if not hero.get("name_en") and record.get("name_en"):
+                hero["name_en"] = record["name_en"]
+    merged["catalog"] = {
+        "extracted_at": catalog.get("extracted_at", ""),
+        "pak_mtime": catalog.get("pak_mtime", ""),
+        "stats": {k: catalog.get("stats", {}).get(k)
+                  for k in ("items", "souvenirs", "augments", "heroes",
+                            "icons_total_ok", "pool_status")},
+    }
+    return validate(merged)
+
+
 class DataPack:
     """带索引的数据包视图。"""
 
@@ -65,6 +191,12 @@ class DataPack:
         }
         self.souvenirs = {s["name_zh"]: s for s in data["souvenirs"]}
         self.souvenir_by_en = {s["name_en"].lower(): s for s in data["souvenirs"]}
+        self.souvenir_by_internal = {
+            s["internal"]: s for s in data["souvenirs"] if s.get("internal")}
+        self.augments = data.get("augments", {}) or {}
+        self.augment_by_internal = {
+            meta["internal"]: name
+            for name, meta in self.augments.items() if meta.get("internal")}
 
     @property
     def patch(self) -> str:
@@ -88,7 +220,12 @@ class DataPack:
         return self.item_by_internal.get(base)
 
     def souvenir(self, name: str) -> dict | None:
-        return self.souvenirs.get(name) or self.souvenir_by_en.get(name.strip().lower())
+        return self.souvenirs.get(name) \
+            or self.souvenir_by_en.get(name.strip().lower()) \
+            or self.souvenir_by_internal.get(name.strip())
+
+    def augment_name_zh(self, internal: str) -> str | None:
+        return self.augment_by_internal.get(internal)
 
     def search_souvenirs(self, query: str, limit: int = 12) -> list[dict]:
         q = query.strip().lower()

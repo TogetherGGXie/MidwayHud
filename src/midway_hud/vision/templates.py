@@ -78,6 +78,18 @@ class TemplateLibrary:
 
     def load(self, root: str | Path) -> None:
         root = Path(root)
+        # 提取模板的 ASCII 文件名 -> 中文名映射（v0.3.0 aliases.json）
+        aliases = dict(NAME_ALIASES)
+        alias_file = root / "aliases.json"
+        if alias_file.is_file():
+            try:
+                import json
+                extra = json.loads(alias_file.read_text(encoding="utf-8"))
+                if isinstance(extra, dict):
+                    aliases.update({str(k): str(v)
+                                    for k, v in extra.items()})
+            except (OSError, ValueError) as exc:
+                self.load_errors.append(f"{alias_file}: {exc}")
         for category in CATEGORIES:
             folder = root / category
             if not folder.is_dir():
@@ -86,7 +98,7 @@ class TemplateLibrary:
                 if path.suffix.lower() not in IMAGE_SUFFIXES:
                     continue
                 try:
-                    self.add(category, NAME_ALIASES.get(path.stem, path.stem),
+                    self.add(category, aliases.get(path.stem, path.stem),
                              load_image(path))
                 except (ImageError, OSError) as exc:
                     self.load_errors.append(f"{path}: {exc}")

@@ -38,6 +38,7 @@ class Config:
     match_threshold: float = 0.75
     vote_frames: int = 3
     shuffle_exe: str = ""
+    dota_path: str = ""           # 手动指定 Dota 2 目录，空=自动找 Steam 库
     data_feed_url: str = ""       # 授权馈送，默认空=关闭
     overlay_opacity: float = 0.92
     overlay_x: int = 24

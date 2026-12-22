@@ -152,6 +152,14 @@
     <div class="note">31 英雄 tier/职能/通用路线/热门纪念品，点英雄设为手动英雄。
       路线为自有种子包（每英雄 1 条），非社区构筑统计。</div>
     <div id="heroOverview">读取中…</div>
+    <h2 style="margin-top:16px">游戏数据提取（本地）</h2>
+    <div class="note">从你本机 Dota 2 游戏文件提取全量目录（装备/纪念品/
+      强化/英雄池）与图标模板，只存本机配置目录，不上传、不分发。
+      游戏大更新后重跑一遍即可跟上。</div>
+    <div id="extractStatus" class="note" style="margin:6px 0">读取中…</div>
+    <label>Dota 2 目录（留空自动找 Steam 库）</label>
+    <input id="dotaPath" placeholder="如 D:\SteamLibrary\steamapps\common\dota 2 beta">
+    <button onclick="startExtract()">提取游戏数据</button>
     <h2 style="margin-top:16px">诊断</h2>
     <button onclick="copyDiagnostics()">复制诊断信息（报障用）</button>
     <div id="diagStatus" class="note"></div>
@@ -302,6 +310,30 @@ async function saveAugmentTarget(){
   await api('/api/manual',{augment_target:+$('augmentTarget').value||0});refresh();}
 async function pickHero(id){await api('/api/manual',{manual_hero_id:id});
   $('heroSel').value=id;refresh();}
+async function startExtract(){
+  const d=await api('/api/extract',{dota_path:$('dotaPath').value.trim()});
+  renderExtract(d);refresh();}
+function renderExtract(ex){
+  if(!ex)return;
+  const cat=ex.catalog||{};
+  let html=cat.has_catalog?
+    `已提取：装备 ${cat.items} · 纪念品 ${cat.souvenirs} · 强化 ${cat.augments}`+
+    ` · 英雄池 ${cat.heroes} · 图标模板 ${cat.icons_total_ok}`+
+    `（${esc(cat.extracted_at||'')}，游戏文件 ${esc(cat.pak_mtime||'?')}）`:
+    '<span class="warn">尚未提取：当前只有内置种子数据（37 装备/69 纪念品），'+
+    '点「提取游戏数据」从本机游戏文件补全。</span>';
+  if(ex.running)html+=`<br>提取中… ${esc(ex.message||ex.stage||'')}`+
+    (ex.total?`（${ex.done||0}/${ex.total}）`:'');
+  else if(ex.error)html+=`<br><span class="warn">${esc(ex.error)}</span>`;
+  else if(ex.stats){const s=ex.stats;
+    html+=`<br>上次提取：索引 ${s.indexed_files} 文件 · 有价装备 ${s.items_with_cost}`+
+      ` · 中文名 ${s.named_zh} · 图标成功 ${s.icons_total_ok}`+
+      `（失败 ${esc(JSON.stringify(s.icons_failed||{}))}）`+
+      ` · 图标格式 ${esc(JSON.stringify(s.icon_formats||{}))}`+
+      ` · 英雄池 ${esc(s.pool_status||'')} ${s.pool_heroes||0} 英雄/${s.pool_entries||0} 条`+
+      ((s.files_failed||[]).length?
+        `<br><span class="warn">解析失败 ${s.files_failed.length} 项，复制诊断信息可看明细</span>`:'');}
+  $('extractStatus').innerHTML=html;}
 async function copyDiagnostics(){
   const d=await api('/api/diagnostics');
   try{await navigator.clipboard.writeText(JSON.stringify(d,null,2));
@@ -330,6 +362,7 @@ async function refresh(){
     (scr.last_error?`<br><span class="warn">${esc(scr.last_error)}</span>`:'');
   $('heroBadge').textContent=r.hero?`${r.hero.name_zh} · ${r.hero.tier} · Lv${s.hero_level||'?'}`:'未识别英雄';
   renderSamples(d.samples);
+  renderExtract(d.extract);
   $('goldBadge').textContent='金币 '+(s.gold??'?');
   $('dataBadge').textContent=`数据 ${r.data_patch} · ${r.data_generated_at}`;
   $('owned').textContent='已拥有：'+(r.owned_items.join('、')||'无');

@@ -15,7 +15,8 @@ from pathlib import Path
 
 from . import __version__
 from .config import Config, config_dir
-from .data_pack import DataPack, load_feed, load_file, load_seed, DataPackError
+from .data_pack import (DataPack, load_feed, load_file, load_seed,
+                        merge_catalog, DataPackError)
 from .engine import recommend_all
 from .models import Ability
 from .server import App, serve
@@ -47,7 +48,16 @@ def build_pack(cfg: Config, data_file: str = "") -> DataPack:
             return DataPack(load_feed(cfg.data_feed_url))
         except Exception as exc:
             print(f"[MidwayHud] 授权馈送拉取失败，改用内置数据包: {exc}")
-    return DataPack(load_seed())
+    seed = load_seed()
+    # 本地提取目录（v0.3.0）：有 catalog 就合并补全，没有用 seed
+    from .extract import load_catalog
+    catalog = load_catalog(config_dir() / "catalog.json")
+    if catalog is not None:
+        try:
+            return DataPack(merge_catalog(seed, catalog))
+        except Exception as exc:
+            print(f"[MidwayHud] 本地提取目录合并失败，改用内置数据包: {exc}")
+    return DataPack(seed)
 
 
 def existing_instance(port: int) -> bool:
@@ -64,6 +74,11 @@ def existing_instance(port: int) -> bool:
 def build_recognizer(cfg: Config, templates_dir: str = "") -> Recognizer:
     root = Path(templates_dir) if templates_dir else cfg.resolve_templates_dir()
     library = TemplateLibrary(root, threshold=cfg.match_threshold)
+    # 本地提取的图标模板叠加加载（同名覆盖内置，v0.3.0）
+    extracted = config_dir() / "templates_extract"
+    if extracted.is_dir() and not (root.exists()
+                                   and extracted.resolve() == root.resolve()):
+        library.load(extracted)
     return Recognizer(library, build_layout(cfg.roi_overrides))
 
 
@@ -111,6 +126,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="从图片按 --roi 裁剪存为模板（配合 --roi 与 --out）")
     parser.add_argument("--roi", default="", help="x,y,w,h（相对坐标或像素）")
     parser.add_argument("--out", default="", help="模板输出路径，如 templates/items/item_x.bmp")
+    parser.add_argument("--extract", action="store_true",
+                        help="从本机 Dota 2 安装提取全量目录+图标模板后退出")
+    parser.add_argument("--dota-path", default="",
+                        help="Dota 2 目录（默认自动找 Steam 库）")
     args = parser.parse_args(argv)
 
     cfg = Config.load()
@@ -124,6 +143,29 @@ def main(argv: list[str] | None = None) -> int:
     library = recognizer.library
     templates_root = (Path(args.templates) if args.templates
                       else cfg.resolve_templates_dir())
+
+    if args.extract:
+        from .extract import ExtractError
+        extract_app = App(pack, cfg.shuffle_exe,
+                          config_dir_path=config_dir(),
+                          dota_path=args.dota_path or cfg.dota_path)
+        try:
+            stats = extract_app.run_extract_now()
+        except ExtractError as exc:
+            print(f"[MidwayHud] 提取失败: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(
+            {k: stats.get(k) for k in (
+                "indexed_files", "items", "souvenirs", "augments",
+                "heroes", "items_with_cost", "named_zh", "icons_ok",
+                "icons_failed", "icon_formats", "icon_fail_reasons",
+                "pool_status", "pool_heroes", "pool_entries",
+                "tokens_en", "tokens_zh", "files_failed",
+                "source_errors")},
+            ensure_ascii=False, indent=2))
+        print(f"目录与模板已写入 {config_dir()}（catalog.json + "
+              "templates_extract/），重启或仪表盘提取后自动热加载")
+        return 0
 
     if args.capture_sample:
         try:
@@ -175,6 +217,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"模板目录: {templates_root} · 模板计数: {library.counts()}")
         for err in library.load_errors[:5]:
             print(f"模板加载警告: {err}")
+        from .extract import catalog_status
+        catalog = catalog_status(config_dir())
+        if catalog["has_catalog"]:
+            print(f"本地提取目录: 装备 {catalog['items']} / 纪念品 "
+                  f"{catalog['souvenirs']} / 强化 {catalog['augments']} / "
+                  f"英雄池 {catalog['heroes']} / 图标模板 "
+                  f"{catalog['icons_total_ok']}（提取于 "
+                  f"{catalog['extracted_at']}，游戏文件 {catalog['pak_mtime']}）")
+        else:
+            print("本地提取目录: 无（仪表盘点「提取游戏数据」或运行 "
+                  "--extract，从本机 Dota 2 文件补全全量目录与图标模板）")
         print(f"屏幕捕获: {'可用' if available else '不可用'}（{note}）")
         print("提醒: 游戏用无边框窗口；ROI 为待实机校准初始值，"
               "模板库需用校准工具或图标包填充")
@@ -183,7 +236,15 @@ def main(argv: list[str] | None = None) -> int:
     app = App(pack, cfg.shuffle_exe, samples_dir=cfg.resolve_samples_dir(),
               # demo 不落盘，避免模拟数据覆盖真实局内登记
               persist_path=None if args.demo
-              else config_dir() / "run_state.json")
+              else config_dir() / "run_state.json",
+              config_dir_path=config_dir(),
+              dota_path=args.dota_path or cfg.dota_path)
+
+    def _reload_extracted_templates(templates_dir: Path) -> None:
+        if templates_dir.is_dir():
+            library.load(templates_dir)
+            print(f"[MidwayHud] 提取模板已热加载: {library.counts()}")
+    app.on_extracted = _reload_extracted_templates
 
     if args.demo:
         app.store.update_screen(DEMO_STATE)

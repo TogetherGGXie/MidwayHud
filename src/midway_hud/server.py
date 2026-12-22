@@ -6,12 +6,13 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .data_pack import DataPack
+from .data_pack import DataPack, load_seed, merge_catalog
 from .engine import buy_order, recommend_all, route_status
 from .models import StateStore
 from . import __version__
@@ -32,13 +33,89 @@ SAMPLE_DELAY_SEC = 4.0
 class App:
     def __init__(self, pack: DataPack, shuffle_exe: str = "",
                  collector=None, samples_dir: Path | None = None,
-                 persist_path: Path | None = None) -> None:
+                 persist_path: Path | None = None,
+                 config_dir_path: Path | None = None,
+                 dota_path: str = "") -> None:
         self.pack = pack
         self.store = StateStore(persist_path=persist_path)
         self.board = ManualBoard()
         self.shuffle = CompanionManager(shuffle_exe)
         self.collector = collector  # ScreenCollector 或 None（--no-screen）
         self.samples_dir = samples_dir or (Path.cwd() / "samples")
+        # 本地提取（v0.3.0）：产物落配置目录，回调由 app.py 注入
+        # （热加载模板进识别器）；无 catalog 时仪表盘提示提取，
+        # 不自动偷跑长任务。
+        self.config_dir_path = config_dir_path
+        self.dota_path = dota_path
+        self.on_extracted = None  # callable(templates_dir: Path)
+        self._extract_lock = threading.Lock()
+        self.extract_state: dict = {"running": False, "stage": "",
+                                    "message": "", "error": "",
+                                    "stats": None}
+        if config_dir_path is not None:
+            from .extract import catalog_status
+            self.extract_state["catalog"] = catalog_status(config_dir_path)
+        else:
+            self.extract_state["catalog"] = {"has_catalog": False}
+
+    def run_extract_now(self, dota_path: str = "") -> dict:
+        """同步提取（CLI/测试用）；仪表盘走 start_extract 后台线程。"""
+        from .extract import (ExtractError, catalog_status,
+                              find_dota_install, load_catalog,
+                              run_extraction)
+        if self.config_dir_path is None:
+            raise ExtractError("未配置配置目录，无法落盘提取产物")
+        manual = dota_path or self.dota_path
+        root, tried = find_dota_install(manual)
+        if root is None:
+            raise ExtractError(
+                "没找到 Dota 2 安装（尝试过：" + "；".join(tried)
+                + "）。在仪表盘填 dota 2 beta 目录，或 config.json "
+                  "的 dota_path 后重试；当前继续用内置 seed 数据")
+
+        def progress(stage, message, done, total):
+            self.extract_state.update(stage=stage, message=message,
+                                      done=done, total=total)
+
+        stats = run_extraction(root, self.config_dir_path,
+                               progress=progress)
+        catalog = load_catalog(self.config_dir_path / "catalog.json")
+        if catalog is not None:
+            self.pack = DataPack(merge_catalog(load_seed(), catalog))
+            if self.collector is not None:
+                self.collector.pack = self.pack
+        if self.on_extracted is not None:
+            self.on_extracted(self.config_dir_path / "templates_extract")
+        self.extract_state.update(
+            stats={k: stats.get(k) for k in (
+                "items", "souvenirs", "augments", "heroes",
+                "items_with_cost", "named_zh", "icons_ok",
+                "icons_failed", "icons_total_ok", "icon_formats",
+                "icon_fail_reasons", "pool_status", "pool_heroes",
+                "pool_entries", "tokens_en", "tokens_zh",
+                "indexed_files", "files_failed")},
+            catalog=catalog_status(self.config_dir_path), error="")
+        return stats
+
+    def start_extract(self, dota_path: str = "") -> dict:
+        with self._extract_lock:
+            if self.extract_state["running"]:
+                return dict(self.extract_state)
+            self.extract_state.update(running=True, stage="start",
+                                      message="准备提取…", error="")
+        def worker():
+            try:
+                self.run_extract_now(dota_path)
+                self.extract_state.update(stage="done",
+                                          message="提取完成，数据与模板已热加载")
+            except Exception as exc:  # 提取失败不拖垮服务，回退 seed
+                self.extract_state.update(stage="error", error=str(exc),
+                                          message="提取失败，继续用现有数据")
+            finally:
+                self.extract_state["running"] = False
+        threading.Thread(target=worker, daemon=True,
+                         name="midway-extract").start()
+        return dict(self.extract_state)
 
     def samples_status(self) -> dict:
         counts = {label: 0 for label in SAMPLE_LABELS}
@@ -177,6 +254,7 @@ class App:
             "screen": (self.collector.status() if self.collector
                        else {"running": False, "last_error": "屏幕采集未启用"}),
             "samples": self.samples_status(),
+            "extract": dict(self.extract_state),
         }
 
 
@@ -241,6 +319,9 @@ def make_handler(app: App):
                     "recognition": payload["state"].get("recognition"),
                     "samples": payload["samples"],
                     "shuffle_installed": payload["shuffle"].get("installed"),
+                    "extract_catalog": app.extract_state.get("catalog"),
+                    "extract_stats": app.extract_state.get("stats"),
+                    "extract_error": app.extract_state.get("error"),
                 })
             elif self.path == "/health":
                 self._json(200, {"ok": True})
@@ -308,6 +389,11 @@ def make_handler(app: App):
                 self._json(200, app.shuffle.launch())
             elif self.path == "/api/shuffle/stop":
                 self._json(200, app.shuffle.stop())
+            elif self.path == "/api/extract":
+                # 本地提取游戏数据（v0.3.0）：后台线程，状态走
+                # /api/state 的 extract 字段轮询
+                self._json(200, app.start_extract(
+                    str(body.get("dota_path", ""))))
             elif self.path == "/api/sample":
                 result = app.save_sample(str(body.get("label", "")))
                 self._json(200 if result["ok"] else 400, result)

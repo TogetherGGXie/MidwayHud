@@ -69,6 +69,19 @@ Dota 2「迷乱奇境」（Midway of Madness）实时攻略助手，类似 Dota 
   审计小项：场景 2 帧投票防闪烁、HUD 刷新 500ms、配置类型
   校验回退默认、HUD 拖动位置保存、诊断信息一键复制、
   仪表盘版本更新提示（只提示不自动下载）。
+- **本地提取全量目录**（v0.3.0）：仪表盘「提取游戏数据」或
+  `--extract` 从**你本机 Dota 2 安装**提取装备（含价格/配方）/
+  纪念品/强化/英雄池/中英文名与图标模板，补全内置种子包
+  （种子保留路线与评分，提取补名称/真实价格/池，价格为 0 的
+  路线装被真实价格填充），提取完数据与模板立即热加载。
+  自动定位 Steam 库（注册表/libraryfolders.vdf），找不到时
+  仪表盘可填 dota 2 beta 目录或 config.json 的 `dota_path`。
+  产物（catalog.json + templates_extract/）只存本机配置目录
+  （`%LOCALAPPDATA%\MidwayHud`），仓库与 Release 只含提取器
+  代码，**不分发 Valve 数据与图标**。首次启动无提取目录时
+  仪表盘会提示，不自动偷跑；游戏大更新后重跑一遍即可。
+  图标解码支持内嵌 PNG 与 BC1/BC3 等，暂不支持的格式（如
+  BC7）会跳过并在统计里计数。
 - **数据包可更新**：内置 31 英雄 / 69 纪念品初始校准数据
   （7.42a，2026-12-21）；支持 `--data` 导入与授权馈送适配器。
 
@@ -138,6 +151,8 @@ python -m midway_hud --demo                   # 模拟一局打印推荐（无�
 python -m midway_hud --capture-sample [路径]  # 抓一帧存 BMP（校准）
 python -m midway_hud --recognize-image 图.bmp # 对图片识别输出 JSON
 python -m midway_hud --extract-template 图.bmp --roi x,y,w,h --out templates/items/item_x.bmp
+python -m midway_hud --extract                # 从本机 Dota 2 提取全量目录+图标模板
+python -m midway_hud --extract --dota-path "D:\SteamLibrary\steamapps\common\dota 2 beta"
 python -m midway_hud --no-screen              # 不采集，只开仪表盘（手动修正）
 python -m midway_hud --no-overlay             # 只开网页仪表盘
 python -m unittest discover -s tests -v
@@ -150,6 +165,10 @@ python -m unittest discover -s tests -v
 该站**：内置自有校准数据包，界面提供直达链接供人工对照，并预留
 授权馈送适配器；许可申请草稿在
 [docs/PERMISSION_REQUEST.md](docs/PERMISSION_REQUEST.md)。
+
+v0.3.0 起全量目录来自**用户本机游戏文件**的本地提取（只读
+pak 索引与所需文件，不改游戏文件），提取产物只存本机、不随
+仓库/Release 分发；路线与评分仍为自有种子数据。
 
 ## 合规与风险
 
