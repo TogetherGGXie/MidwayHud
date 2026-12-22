@@ -5,39 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MidwayHud · 迷乱奇境实时攻略</title>
 <style>
-  :root{--bg:#14100c;--panel:#211a13;--line:#3a2f22;--text:#f0e6d6;--muted:#b8a888;
-        --gold:#e8b64c;--green:#7fc97f;--red:#e06c5a;--blue:#6aa8d8}
-  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);
-    font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-size:15px}
-  header{display:flex;gap:16px;align-items:center;padding:12px 18px;
-    border-bottom:1px solid var(--line);flex-wrap:wrap}
-  header h1{font-size:19px;margin:0;color:var(--gold)}
-  .badge{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted)}
-  .badge.on{color:var(--green);border-color:var(--green)}
-  main{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;padding:14px}
-  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
-  h2{font-size:16px;margin:0 0 10px;color:var(--gold)}
-  .rec{border-top:1px dashed var(--line);padding:8px 0}
-  .rec:first-of-type{border-top:none}
-  .rec .name{font-weight:600} .score{color:var(--gold);float:right}
-  .reasons{color:var(--muted);font-size:13px;margin-top:2px}
-  .pick{outline:1px solid var(--gold);border-radius:8px;padding:8px}
-  label{display:block;color:var(--muted);font-size:13px;margin:8px 0 3px}
-  input,select{width:100%;padding:7px;background:#171208;color:var(--text);
-    border:1px solid var(--line);border-radius:8px}
-  button{background:#3a2c17;color:var(--gold);border:1px solid var(--gold);
-    border-radius:8px;padding:7px 14px;cursor:pointer;margin:6px 6px 0 0}
-  button:hover{background:#4a3820}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-  .cell{aspect-ratio:1;border:1px solid var(--line);border-radius:8px;display:flex;
-    align-items:center;justify-content:center;cursor:pointer;font-size:12px;text-align:center;
-    background:#171208;padding:2px}
-  .cell.heart{background:#5a1f18;color:#ffb3a3}.cell.tome{background:#1d3350;color:#a8cdf0}
-  .cell.gold500{background:#57430f;color:#ffd97a}.cell.gold150{background:#2c2410;color:#cbb26a}
-  .cell.opened{opacity:.35}.cell.sel{outline:2px solid var(--gold)}
-  .warn{color:var(--red);font-size:13px}.note{color:var(--muted);font-size:13px}
-  a{color:var(--blue)}
+:root{color-scheme:dark;--bg:#0a1019;--surface:#111b28;--surface2:#172435;--line:#25374c;--text:#e8f0fa;--muted:#91a4ba;--gold:#f2bd64;--mint:#79d6bd;--red:#f07b77;--blue:#8bc5ff}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 20% -20%,#163148 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:12px clamp(14px,3vw,34px);border-bottom:1px solid #27384b;background:#0a1019ed;backdrop-filter:blur(16px);flex-wrap:wrap}header h1{font-size:19px;letter-spacing:.03em;margin:0 8px 0 0;color:var(--gold)}header a{font-size:12px}.badge{border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--muted);font-size:12px;white-space:nowrap}.badge.on{color:var(--mint);border-color:#397462;background:#102c29}.badge.warn{color:var(--gold);border-color:#695531}
+main{max-width:1500px;margin:auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;padding:18px clamp(12px,2.5vw,34px) 36px}section{grid-column:span 6;min-width:0;background:linear-gradient(145deg,#142131,#101925 74%);border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 12px 34px #03070c50;scroll-margin-top:78px}section:first-child{grid-column:span 7}section:nth-child(2){grid-column:span 5}section:nth-child(3){grid-column:span 6}section:nth-child(4){grid-column:span 6}section:nth-child(5){grid-column:span 7}section:nth-child(6){grid-column:span 5}h2{font-size:15px;letter-spacing:.01em;margin:0 0 11px;color:var(--gold)}section h2:not(:first-child){padding-top:15px;border-top:1px solid #26374a}.rec{border-top:1px solid #26374a;padding:10px 0}.rec:first-of-type{border-top:0}.rec .name{font-weight:650}.score{color:var(--gold);float:right;font-variant-numeric:tabular-nums}.reasons{color:var(--muted);font-size:12px;margin-top:3px}.pick{outline:1px solid #b78b43;border-radius:9px;padding:10px;background:#382b184c}
+label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}input,select{width:100%;min-height:36px;padding:7px 10px;background:#0b1420;color:var(--text);border:1px solid #31465e;border-radius:8px;font:inherit}input:focus,select:focus{outline:2px solid #568db5;border-color:transparent}button{background:#183247;color:#c6e6f5;border:1px solid #365b73;border-radius:8px;padding:7px 11px;cursor:pointer;margin:5px 5px 0 0;font:inherit;font-size:12px;transition:background .15s,border-color .15s}button:hover{background:#214763;border-color:#6796ac}button:focus-visible{outline:2px solid var(--gold)}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.cell{aspect-ratio:1;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:11px;text-align:center;background:#0c1622;padding:2px}.cell.heart{background:#562622;color:#ffc1b1}.cell.tome{background:#1b3858;color:#b5d7ff}.cell.gold500{background:#504012;color:#ffe08a}.cell.gold150{background:#2d291a;color:#d7c58b}.cell.opened{opacity:.38}.cell.sel{outline:2px solid var(--gold)}.warn{color:var(--red);font-size:12px}.note{color:var(--muted);font-size:12px}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.hero-tools{max-width:1500px;margin:18px auto 0;padding:0 clamp(12px,2.5vw,34px)}.hero-bar{display:grid;grid-template-columns:minmax(190px,1.25fr) minmax(200px,2fr) auto;align-items:end;gap:12px;padding:15px 17px;border:1px solid #31516a;background:linear-gradient(110deg,#132b3a,#142031);border-radius:13px}.hero-bar label{margin:0}.hero-now{font-weight:650;color:#d4e7f2;padding:8px 0}.hero-nav{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.hero-nav a{font-size:12px;padding:6px 10px;border:1px solid #31465e;border-radius:99px;color:#a9bed1}.live-rec{padding:10px 12px;border-left:2px solid var(--mint);background:#0d1b24;border-radius:0 8px 8px 0;color:#dbf3ec;margin-top:10px}.live-rec b{color:var(--mint)}.toast{position:fixed;z-index:9;right:20px;bottom:20px;max-width:min(430px,90vw);padding:10px 14px;background:#163246;border:1px solid #4d7c91;border-radius:9px;box-shadow:0 8px 28px #0009;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:none}.fold{border-top:1px solid #26374a;margin-top:14px;padding-top:10px}.fold summary{cursor:pointer;color:var(--gold);font-weight:650}.hero-chip{display:inline-block;margin:3px;padding:0 6px;border-radius:99px;background:#1a2a3b;color:#abbfd3;font-size:11px}
+@media(max-width:900px){section,section:first-child,section:nth-child(2),section:nth-child(3),section:nth-child(4),section:nth-child(5),section:nth-child(6){grid-column:span 12}.hero-bar{grid-template-columns:1fr 1fr}.hero-nav{grid-column:1/-1}}@media(max-width:560px){header{gap:6px;padding:10px}.badge{font-size:11px}.hero-bar{grid-template-columns:1fr}.hero-nav{grid-column:auto}main{gap:10px;padding-top:10px}section{padding:13px}.row{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -54,14 +27,22 @@
   <a href="https://midwaymadness.org/zh/run-advisor" target="_blank">局内助手↗</a>
   <a href="https://midwaymadness.org/zh/shuffle-helper" target="_blank">洗牌追踪器↗</a>
 </header>
+<div class="hero-tools"><div class="hero-bar">
+  <label>当前英雄（自动识别，可手动指定）<select id="heroQuick"><option value="">跟随屏幕识别</option></select></label>
+  <div><div class="note">当前建议</div><div class="hero-now" id="heroNow">正在读取局势…</div></div>
+  <nav class="hero-nav"><a href="#equipment">装备购买</a><a href="#souvenir">纪念品</a><a href="#situation">局势与识别</a><a href="#heroes">英雄路线</a><a href="#shuffle">洗牌棋盘</a></nav>
+</div></div>
+<div id="toast" class="toast"></div>
 <main>
-  <section>
+  <section id="equipment">
     <h2>下一步装备（看到就买）</h2>
     <div id="owned" class="note"></div>
     <div id="items"></div>
-    <h2 style="margin-top:16px">强化优先级</h2>
+    <div class="live-rec" id="buyNow">识别英雄后显示当前优先购买建议。</div>
+    <details class="fold" open><summary>强化优先级</summary>
     <div id="augments"></div>
     <div id="gaps" class="warn"></div>
+    </details>
   </section>
 
   <section>
@@ -96,7 +77,7 @@
     <button onclick="addAugment($('augmentInput').value)">加入强化栏</button>
   </section>
 
-  <section>
+  <section id="souvenir">
     <h2>纪念品三选一</h2>
     <div class="note">屏幕识别自动填入三选一候选；选完局内按 Ctrl+Alt+1/2/3
       确认对应卡（首件自动记为开局纪念品）；认错/未认清时在这里手动修正。</div>
@@ -114,7 +95,7 @@
     <button onclick="submitOwned()">保存已拥有</button>
   </section>
 
-  <section>
+  <section id="situation">
     <h2>局势补录</h2>
     <div class="row">
       <div><label>英雄（手动修正，优先于识别）</label><select id="heroSel"></select></div>
@@ -147,8 +128,8 @@
     <div id="recognition" class="note">等待识别…</div>
   </section>
 
-  <section>
-    <h2>英雄梯队与路线总览（自有数据）</h2>
+  <section id="heroes">
+    <details class="fold"><summary>英雄梯队与路线总览（自有数据）</summary>
     <div class="note">31 英雄 tier/职能/通用路线/热门纪念品，点英雄设为手动英雄。
       路线为自有种子包（每英雄 1 条），非社区构筑统计。</div>
     <div id="heroOverview">读取中…</div>
@@ -163,9 +144,10 @@
     <h2 style="margin-top:16px">诊断</h2>
     <button onclick="copyDiagnostics()">复制诊断信息（报障用）</button>
     <div id="diagStatus" class="note"></div>
+    </details>
   </section>
 
-  <section>
+  <section id="shuffle">
     <h2>神秘洗牌（开箱子）</h2>
     <div id="shuffleStatus" class="note">检测中…</div>
     <button onclick="shuffleAction('launch')">启动开源追踪器</button>
@@ -184,7 +166,10 @@
 const $=id=>document.getElementById(id);
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
   headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
-  return r.json();}
+  let data={};try{data=await r.json();}catch(e){data={};}
+  if(!r.ok){toast(data.error||`请求失败（${r.status}）`);throw new Error(data.error||`HTTP ${r.status}`);}
+  return data;}
+let toastTimer;function toast(message){const box=$('toast');if(!box)return;box.textContent=message;box.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.classList.remove('show'),2600)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function recHtml(list,nameKey){if(!list.length)return '<div class="note">暂无（先识别/选择英雄）</div>';
   return list.map(r=>`<div class="rec ${r.pick?'pick':''}"><span class="score">${r.score}</span>
@@ -208,21 +193,24 @@ async function cellClick(i){
 async function boardReset(){renderBoard(await api('/api/board/reset',{}));}
 async function shuffleAction(a){const d=await api('/api/shuffle/'+a,{});
   alert(d.message+(d.releases?'\n下载：'+d.releases:''));refresh();}
-async function submitCandidates(){const c=[$('cand1').value,$('cand2').value,$('cand3').value].filter(Boolean);
-  await api('/api/manual',{souvenir_candidates:c});refresh();}
+const dirty=new Set();
+const manualFields=['heroSel','goldInput','difficulty','chapter','lives','shopOffers','cand1','cand2','cand3','ownedSouvenirs','openingSouvenir','augmentTarget','routeSel'];
+function markDirty(id){dirty.add(id)}
+function setIfClean(id,value){if(!dirty.has(id)){const el=$(id);if(el)el.value=value??'';}}
+function clearDirty(ids){ids.forEach(id=>dirty.delete(id))}
+function wireDirty(){manualFields.forEach(id=>{const el=$(id);if(el){el.addEventListener('input',()=>markDirty(id));el.addEventListener('change',()=>markDirty(id));}})}
+async function submitCandidates(){const c=[$('cand1').value.trim(),$('cand2').value.trim(),$('cand3').value.trim()].map(v=>v||null);
+  await api('/api/manual',{souvenir_candidates:c});clearDirty(['cand1','cand2','cand3']);toast('候选已更新，正在重新比较');refresh();}
 async function submitOwned(){const v=$('ownedSouvenirs').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
-  await api('/api/manual',{owned_souvenirs:v});refresh();}
-async function submitSituation(){const patch={manual_hero_id:$('heroSel').value,
-  difficulty:+$('difficulty').value||0,chapter:+$('chapter').value||0,
-  lives:$('lives').value===''?-1:+$('lives').value,
-  shop_offers:$('shopOffers').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean)};
-  if($('goldInput').value!=='')patch.gold=+$('goldInput').value;
-  await api('/api/manual',patch);refresh();}
-async function resetRun(){await api('/api/reset',{});refresh();}
-async function lockRoute(){await api('/api/manual',
-  {locked_route:$('routeSel').value,
-   opening_souvenir:$('openingSouvenir').value.trim()});refresh();}
-async function unlockRoute(){await api('/api/manual',{locked_route:''});refresh();}
+  await api('/api/manual',{owned_souvenirs:v});clearDirty(['ownedSouvenirs']);refresh();}
+async function submitSituation(){const patch={}, map={heroSel:'manual_hero_id',goldInput:'gold',difficulty:'difficulty',chapter:'chapter',lives:'lives',shopOffers:'shop_offers'};
+  for(const [id,key] of Object.entries(map)){if(!dirty.has(id))continue;const v=$(id).value;
+    patch[key]=key==='gold'?(v===''?null:+v):key==='shop_offers'?v.split(/[,，]/).map(s=>s.trim()).filter(Boolean):key==='manual_hero_id'?v:(v===''?(key==='lives'?-1:0):+v);}
+  if(!Object.keys(patch).length){toast('没有待提交的手动修改');return;}
+  await api('/api/manual',patch);clearDirty(Object.keys(map).filter(id=>dirty.has(id)));refresh();}
+async function resetRun(){await api('/api/reset',{});dirty.clear();toast('已重置新一局');refresh();}
+async function lockRoute(){await api('/api/manual',{locked_route:$('routeSel').value,opening_souvenir:$('openingSouvenir').value.trim()});clearDirty(['routeSel','openingSouvenir']);refresh();}
+async function unlockRoute(){await api('/api/manual',{locked_route:''});clearDirty(['routeSel']);refresh();}
 async function addAugment(name){name=(name||'').trim();if(!name)return;
   await api('/api/augment',{action:'add',name});$('augmentInput').value='';refresh();}
 async function removeAugment(name){
@@ -250,8 +238,7 @@ function renderRoute(s,r){
     $('routeSel').innerHTML=(route.routes||[])
       .map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
     if(route.locked)$('routeSel').value=route.locked_route;}
-  if(document.activeElement!==$('openingSouvenir')&&route.opening_souvenir)
-    $('openingSouvenir').value=route.opening_souvenir;
+  if(route.opening_souvenir)setIfClean('openingSouvenir',route.opening_souvenir);
   $('buyOrder').innerHTML=!order?'<div class="note">暂无购买顺序（先识别英雄）</div>':
     `<div class="note">购买顺序（${esc(order.route)} · 已拥有 ${order.owned_count}/${order.total}`+
     `${order.chapter_inferred?' · 当前章为推断':''}）</div>`+
@@ -275,8 +262,7 @@ function renderRoute(s,r){
   $('augmentProgress').textContent=owned.length?
     `强化 ${prog.owned_count||owned.length} 个 · 核心 ${prog.core_count||0}`+
     (prog.target?`/${prog.target}（还差 ${prog.remaining}）`:'（未设目标）'):'';
-  if(document.activeElement!==$('augmentTarget')&&prog.target)
-    $('augmentTarget').value=prog.target;
+  if(prog.target)setIfClean('augmentTarget',prog.target);
   $('ownedAugments').innerHTML=owned.length?owned.map(n=>
     `<div class="rec"><span class="name">${core.has(n)?'★':''}${esc(n)}</span> `+
     `<button onclick="toggleCore('${esc(n).replace(/'/g,"\\'")}',${core.has(n)})">${core.has(n)?'取消核心':'标为核心'}</button>`+
@@ -307,7 +293,7 @@ async function saveSample(label){
 async function toggleCore(name,core){
   await api('/api/augment',{action:core?'uncore':'core',name});refresh();}
 async function saveAugmentTarget(){
-  await api('/api/manual',{augment_target:+$('augmentTarget').value||0});refresh();}
+  await api('/api/manual',{augment_target:+$('augmentTarget').value||0});clearDirty(['augmentTarget']);refresh();}
 async function pickHero(id){await api('/api/manual',{manual_hero_id:id});
   $('heroSel').value=id;refresh();}
 async function startExtract(){
@@ -352,8 +338,9 @@ function renderHeroOverview(heroes){
 async function refresh(){
   const d=await api('/api/state');const s=d.state,r=d.recommendations;
   const scr=d.screen||{},rec=s.recognition||{};
-  $('screenBadge').textContent=scr.running?`屏幕采集中 · ${scr.frames} 帧`:'屏幕采集未启动';
-  $('screenBadge').className='badge'+(scr.running?' on':'');
+  const screenState=scr.running?'屏幕采集中':(scr.last_error&&scr.last_error.includes('前台')?'等待游戏前台':scr.last_error?'采集异常':'屏幕采集未启动');
+  $('screenBadge').textContent=`${screenState}${scr.frames?` · ${scr.frames} 帧`:''}${scr.processing_ms?` · ${scr.processing_ms}ms`:''}`;
+  $('screenBadge').className='badge'+(scr.running?' on':scr.last_error?' warn':'');
   $('sceneBadge').textContent=`场景 ${s.scene||'unknown'} · 置信度 ${rec.scene_confidence??'—'}`;
   $('recognition').innerHTML=
     `模板计数：${esc(JSON.stringify(scr.templates||{}))}<br>`+
@@ -361,6 +348,20 @@ async function refresh(){
     `置信度：${esc(Object.entries(rec.confidences||{}).map(([k,v])=>k+'='+v).join(' '))}`+
     (scr.last_error?`<br><span class="warn">${esc(scr.last_error)}</span>`:'');
   $('heroBadge').textContent=r.hero?`${r.hero.name_zh} · ${r.hero.tier} · Lv${s.hero_level||'?'}`:'未识别英雄';
+  const manualHero=s.manual_hero_id||'';
+  setIfClean('heroQuick',manualHero);
+  setIfClean('heroSel',manualHero);
+  $('heroNow').innerHTML=r.hero?`<b>${esc(r.hero.name_zh)}</b> · ${esc(r.hero.tier||'—')} · ${esc((r.hero.roles||[]).join(' / '))}${manualHero?' <span class="hero-chip">手动指定</span>':' <span class="hero-chip">屏幕识别</span>'}`:'等待识别英雄，或在左侧直接选择';
+  const topItem=(r.items||[]).find(i=>i.in_route&&i.in_shop&&i.affordable)|| (r.items||[]).find(i=>i.in_route&&i.in_shop)|| (r.items||[]).find(i=>i.in_route&&i.affordable)|| (r.items||[]).find(i=>i.in_route)|| (r.items||[])[0];
+  $('buyNow').innerHTML=topItem?`<b>${topItem.in_shop?'当前商店优先':'下一步目标'} · ${esc(topItem.name)}</b>　${topItem.cost?`${topItem.cost} 金${s.gold==null?'':s.gold>=topItem.cost?' · 可购买':` · 还差 ${topItem.cost-s.gold}`}`:'价格未知'}<br><span class="note">${esc((topItem.reasons||[])[0]||'按路线顺序推荐')}</span>`:'选择英雄后显示当前优先购买建议。';
+  for(let i=0;i<3;i++)setIfClean('cand'+(i+1),(s.souvenir_candidates||[])[i]||'');
+  setIfClean('ownedSouvenirs',(s.owned_souvenirs||[]).join(', '));
+  if(s.opening_souvenir)setIfClean('openingSouvenir',s.opening_souvenir);
+  setIfClean('goldInput',s.gold??'');
+  setIfClean('difficulty',s.difficulty||'');
+  setIfClean('chapter',s.chapter||'');
+  setIfClean('lives',s.lives>=0?s.lives:'');
+  setIfClean('shopOffers',(s.shop_offers||[]).join(', '));
   renderSamples(d.samples);
   renderExtract(d.extract);
   $('goldBadge').textContent='金币 '+(s.gold??'?');
@@ -375,7 +376,10 @@ async function refresh(){
       `第${s.slot}张 ${s.pick?'★':''}${esc(s.name)}${s.tier?'['+s.tier+']':''}(${s.score})`+
       ((s.partners||[]).length?' 搭档:'+esc(s.partners.join('/')):'')).join(' ｜ ')+
     (cmp.coverage_note?`<br><span class="warn">⚠ ${esc(cmp.coverage_note)}</span>`:''):'';
-  $('souvenirs').innerHTML=recHtml(r.souvenirs,'name');
+  $('souvenirs').innerHTML=(r.souvenirs||[]).length?
+    (r.souvenirs||[]).map(x=>`<div class="rec ${x.pick?'pick':''}"><span class="score">${x.score}</span><span class="name">${x.pick?'★ ':''}${esc(x.name)}</span><div class="reasons">${(x.reasons||[]).map(esc).join('；')}</div><button data-souvenir="${esc(x.name)}">确认已选</button></div>`).join(''):
+    '<div class="note">暂无（先识别/选择英雄）</div>';
+  document.querySelectorAll('[data-souvenir]').forEach(b=>b.onclick=async()=>{await api('/api/souvenir',{name:b.dataset.souvenir});toast('已加入纪念品');refresh();});
   $('gaps').textContent=(r.team_gaps||[]).join('；');
   renderRoute(s,r);
   const sh=d.shuffle;
@@ -385,19 +389,21 @@ async function refresh(){
 }
 async function init(){
   const meta=await api('/api/meta');
-  $('heroSel').innerHTML='<option value="">（跟随屏幕识别）</option>'+meta.heroes
-    .map(h=>`<option value="${h.id}">${h.name_zh} · ${h.tier}</option>`).join('');
+  const heroOptions='<option value="">（跟随屏幕识别）</option>'+meta.heroes
+    .map(h=>`<option value="${esc(h.id)}">${esc(h.name_zh)} · ${esc(h.tier||'')}</option>`).join('');
+  $('heroSel').innerHTML=heroOptions;$('heroQuick').innerHTML=heroOptions;
+  $('heroQuick').addEventListener('change',e=>pickHero(e.target.value));
   $('souvenirList').innerHTML=meta.souvenirs.map(s=>`<option value="${esc(s)}">`).join('');
   $('itemList').innerHTML=(meta.items||[]).map(s=>`<option value="${esc(s)}">`).join('');
   renderHeroOverview(meta.heroes||[]);
   $('versionBadge').textContent='版本 v'+(meta.version||'?');
   fetch('https://api.github.com/repos/TogetherGGXie/MidwayHud/releases/latest')
-    .then(r=>r.json()).then(d=>{if(d.tag_name&&meta.version&&
-      d.tag_name.replace(/^v/,'')!==meta.version)
-      $('versionBadge').innerHTML='有新版 '+esc(d.tag_name)+
-        ' <a href="'+esc(d.html_url)+'" target="_blank">下载↗</a>';})
+    .then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.tag_name||!meta.version)return;
+      const v=x=>String(x).replace(/^v/,'').split(/[.-]/).map(n=>parseInt(n,10)||0);
+      const a=v(d.tag_name),b=v(meta.version), newer=a[0]>b[0]||a[0]===b[0]&&(a[1]>b[1]||a[1]===b[1]&&a[2]>b[2]);
+      if(newer)$('versionBadge').innerHTML='有新版 '+esc(d.tag_name)+' <a href="'+esc(d.html_url)+'" target="_blank">下载↗</a>';})
     .catch(()=>{});
-  refresh();setInterval(refresh,2000);
+  wireDirty();refresh().catch(()=>{});setInterval(()=>refresh().catch(()=>{}),2000);
 }
 init();
 </script>

@@ -211,7 +211,11 @@ def _unwrap_entries(parsed) -> dict[str, dict]:
 def _pool_from_structure(node, pool: dict, hero_ctx: str | None = None):
     if isinstance(node, dict):
         hero = hero_ctx
-        for key in ("hero", "Hero", "hero_name", "HeroName", "m_hero"):
+        # 当前游戏版本的 item pool 使用 m_sHeroName，旧版本和测试
+        # 数据则使用 hero/HeroName 等字段。两类都要保留上下文，
+        # 否则真实安装只能提取出少数以英雄 ID 作为键的条目。
+        for key in ("hero", "Hero", "hero_name", "HeroName", "m_hero",
+                    "m_sHeroName"):
             value = node.get(key)
             if isinstance(value, str) and _HERO_RE.match(value):
                 hero = value
@@ -288,7 +292,7 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
                  if b.endswith(".txt")
                  and ("english" in b or "schinese" in b)
                  and ("addon" in b or "dota" in b
-                      or "dark_carnival" in b)]
+                      or b.startswith("abilities_") or "dark_carnival" in b)]
     for path, data in read_preferred(sorted(loc_bases)):
         try:
             tokens = localization_tokens(data)
@@ -316,6 +320,9 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
             b.startswith("npc_items") or b in ("items.txt",)
             or "affix" in b or b == "custom.txt"))
     for path, data in read_preferred(definition_bases):
+        if "itembuilds/" in path or (path.startswith("dota_addons/")
+                                      and not path.startswith("dota_addons/dark_carnival/")):
+            continue
         base = path.rsplit("/", 1)[-1]
         try:
             parsed = parse_any_text(data)
@@ -364,7 +371,7 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
     pool_status = "not_found"
     pool_bases = sorted(
         b for b in by_base
-        if ("item_pool" in b or "dark_carnival" in b)
+        if "item_pool" in b
         and (b.endswith(".vdata") or b.endswith(".vdata_c")))
     for path, data in read_preferred(pool_bases):
         try:
@@ -379,7 +386,7 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
         stats["files_parsed"].append(path)
         before = sum(len(v) for v in pool.values())
         _pool_from_structure(parsed, pool)
-        if sum(len(v) for v in pool.values()) > before or pool:
+        if sum(len(v) for v in pool.values()) > before:
             pool_status = "kv3_parsed"
     heroes: dict[str, dict] = {}
     for hero, members in pool.items():
@@ -400,6 +407,8 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
     stats["pool_heroes"] = len(heroes)
     stats["pool_entries"] = sum(len(v) for v in pool.values())
 
+    if not (items or souvenirs or augments or heroes):
+        raise ExtractError("未找到可用游戏数据，请检查游戏目录或更新 Dota 2")
     # ---- 图标模板
     report("icons", "提取图标模板…")
     icon_stats = _extract_icons(sources, by_base, items, souvenirs,
@@ -417,7 +426,7 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
 
     pak = dota_root / "game" / "dota" / "pak01_dir.vpk"
     catalog = {
-        "schema": CATALOG_SCHEMA,
+        "schema": CATALOG_SCHEMA, "extract_revision": 2,
         "extracted_at": datetime.now().isoformat(timespec="seconds"),
         "dota_root": str(dota_root),
         "pak_mtime": (datetime.fromtimestamp(pak.stat().st_mtime)
@@ -460,6 +469,7 @@ def _extract_icons(sources, by_base, items, souvenirs, augments,
     formats = Counter()
     fail_reasons: Counter = Counter()
     aliases: dict[str, str] = {}
+    manifest = []
     for category, group in groups:
         folder = templates_root / category
         folder.mkdir(parents=True, exist_ok=True)
@@ -476,6 +486,8 @@ def _extract_icons(sources, by_base, items, souvenirs, augments,
                 fail_reasons["未找到图标文件"] += 1
                 continue
             candidates.sort(key=lambda p: (
+                0 if category == "heroes" and p.rsplit("/", 1)[0] ==
+                "panorama/images/heroes" else 1,
                 0 if "panorama/images" in p else 1,
                 0 if category.rstrip("s") in p or "dark_carnival" in p
                 else 1, p))
@@ -501,11 +513,13 @@ def _extract_icons(sources, by_base, items, souvenirs, augments,
                 frame = frame.resize(max(1, int(frame.width * scale)),
                                      max(1, int(frame.height * scale)))
             frame.save_png(folder / f"{internal}.png")
+            manifest.append(f"{category}/{internal}.png")
             record["icon"] = path
             ok[category] += 1
             if category in ("souvenirs", "augments") \
                     and record.get("name_zh"):
                 aliases[internal] = record["name_zh"]
+    (templates_root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (templates_root / "aliases.json").write_text(
         json.dumps(aliases, ensure_ascii=False, indent=1),
         encoding="utf-8")
@@ -535,6 +549,7 @@ def catalog_status(out_dir: str | Path) -> dict:
     stats = catalog.get("stats", {})
     return {
         "has_catalog": True,
+        "extract_revision": catalog.get("extract_revision", 1),
         "extracted_at": catalog.get("extracted_at", ""),
         "pak_mtime": catalog.get("pak_mtime", ""),
         "items": stats.get("items", 0),

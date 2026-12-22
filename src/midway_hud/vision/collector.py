@@ -34,6 +34,7 @@ class ScreenCollector:
         self.slow_interval = slow_interval
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self.last_ms = 0.0
         self.frames = 0
         self.last_scene = "unknown"
         self.last_error = ""
@@ -50,6 +51,7 @@ class ScreenCollector:
         return {
             "running": bool(self._thread and self._thread.is_alive()),
             "frames": self.frames,
+            "processing_ms": self.last_ms,
             "last_scene": self.last_scene,
             "last_error": self.last_error,
             "interval_sec": self.interval,
@@ -118,18 +120,19 @@ class ScreenCollector:
 
     def _run(self) -> None:
         while not self._stop.is_set():
-            started = time.time()
+            started = time.monotonic()
             try:
                 self.step()
                 self.last_error = ""
             except CaptureUnavailable as exc:
                 self.last_error = str(exc)
-                self._stop.wait(2.0)  # 捕获不可用时慢重试，不刷屏
+                self._stop.wait(0.7)  # 捕获不可用时慢重试，不刷屏
                 continue
             except Exception as exc:  # 采集线程不能拖垮主程序
                 self.last_error = f"识别失败: {exc}"
-            elapsed = time.time() - started
-            self._stop.wait(max(0.02, self.interval - elapsed))
+            elapsed = time.monotonic() - started
+            self.last_ms = round(1000 * elapsed, 1)
+            self._stop.wait(max(0.02, elapsed * 0.25, self.interval - elapsed))
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():

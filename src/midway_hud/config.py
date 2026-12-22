@@ -39,7 +39,9 @@ class Config:
     vote_frames: int = 3
     shuffle_exe: str = ""
     dota_path: str = ""           # 手动指定 Dota 2 目录，空=自动找 Steam 库
+    auto_extract: bool = True      # 首次启动自动生成本机目录和识别模板
     data_feed_url: str = ""       # 授权馈送，默认空=关闭
+    compact_hud: bool = True
     overlay_opacity: float = 0.92
     overlay_x: int = 24
     overlay_y: int = 120
@@ -61,12 +63,12 @@ class Config:
             if k not in cls.__dataclass_fields__:
                 continue
             cur = getattr(defaults, k)
-            if isinstance(cur, bool) or type(v) is type(cur):
+            if type(v) is type(cur):
                 known[k] = v
             elif isinstance(cur, float) and isinstance(v, int) \
                     and not isinstance(v, bool):
                 known[k] = float(v)
-            elif isinstance(cur, int) and isinstance(v, float) \
+            elif type(cur) is int and isinstance(v, float) \
                     and v.is_integer():
                 known[k] = int(v)
         return cls(**known)

@@ -73,12 +73,11 @@ def existing_instance(port: int) -> bool:
 
 def build_recognizer(cfg: Config, templates_dir: str = "") -> Recognizer:
     root = Path(templates_dir) if templates_dir else cfg.resolve_templates_dir()
-    library = TemplateLibrary(root, threshold=cfg.match_threshold)
-    # 本地提取的图标模板叠加加载（同名覆盖内置，v0.3.0）
+    library = TemplateLibrary(threshold=cfg.match_threshold)
     extracted = config_dir() / "templates_extract"
-    if extracted.is_dir() and not (root.exists()
-                                   and extracted.resolve() == root.resolve()):
+    if extracted.is_dir() and extracted.resolve() != root.resolve():
         library.load(extracted)
+    library.load(root)  # 实机校准图优先于离线素材
     return Recognizer(library, build_layout(cfg.roi_overrides))
 
 
@@ -130,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="从本机 Dota 2 安装提取全量目录+图标模板后退出")
     parser.add_argument("--dota-path", default="",
                         help="Dota 2 目录（默认自动找 Steam 库）")
+    parser.add_argument("--no-auto-extract", action="store_true",
+                        help="首次启动时不自动扫描本机 Dota 2 文件")
     args = parser.parse_args(argv)
 
     cfg = Config.load()
@@ -229,8 +230,11 @@ def main(argv: list[str] | None = None) -> int:
             print("本地提取目录: 无（仪表盘点「提取游戏数据」或运行 "
                   "--extract，从本机 Dota 2 文件补全全量目录与图标模板）")
         print(f"屏幕捕获: {'可用' if available else '不可用'}（{note}）")
-        print("提醒: 游戏用无边框窗口；ROI 为待实机校准初始值，"
-              "模板库需用校准工具或图标包填充")
+        from .vision.templates import np
+        print("图标匹配:", "NumPy 加速" if np is not None else "标准库")
+        if library.counts().get("digits", 0) < 10:
+            print("数字模板不完整，金币请在面板补录")
+        print("请使用无边框窗口。切回游戏自动恢复识别，偏差可在面板保存校准样本")
         return 0
 
     app = App(pack, cfg.shuffle_exe, samples_dir=cfg.resolve_samples_dir(),
@@ -240,10 +244,17 @@ def main(argv: list[str] | None = None) -> int:
               config_dir_path=config_dir(),
               dota_path=args.dota_path or cfg.dota_path)
 
+    if args.data or cfg.data_feed_url:
+        app.base_pack = pack.data
+
     def _reload_extracted_templates(templates_dir: Path) -> None:
         if templates_dir.is_dir():
-            library.load(templates_dir)
-            print(f"[MidwayHud] 提取模板已热加载: {library.counts()}")
+            # 在后台构建完整模板库，采集线程始终读取同一版本的一帧。
+            updated = build_recognizer(cfg, args.templates)
+            if app.collector:
+                app.collector.recognizer = updated
+                app.collector.reset_filter()
+            print(f"[MidwayHud] 提取模板已热加载: {updated.library.counts()}")
     app.on_extracted = _reload_extracted_templates
 
     if args.demo:
@@ -279,8 +290,7 @@ def main(argv: list[str] | None = None) -> int:
             collector.start()
             print(f"[MidwayHud] 屏幕采集已启动 · 模板 {library.counts()}")
             if not any(library.counts().values()):
-                print("[MidwayHud] 警告: 模板库为空，识别将全部为未知；"
-                      "先按 README 校准流程建模板库")
+                print("[MidwayHud] 模板尚未就绪，可先在仪表盘选择英雄")
         else:
             print("[MidwayHud] 非 Windows 环境，屏幕采集不可用；"
                   "仅运行仪表盘（手动修正）")
@@ -288,7 +298,13 @@ def main(argv: list[str] | None = None) -> int:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     print(f"[MidwayHud] 仪表盘 {url} · Ctrl+C 退出")
-    if args.open:
+    catalog = app.extract_state["catalog"]
+    if (collector and cfg.auto_extract and not args.no_auto_extract
+            and not (args.data or cfg.data_feed_url or args.templates or cfg.templates_dir)
+            and (catalog.get("extract_revision", 0) < 2 or not any(library.counts().values()))):
+        print("[MidwayHud] 首次生成本机数据和图标模板，进度见仪表盘")
+        app.start_extract()
+    if args.open or (getattr(sys, "frozen", False) and len(sys.argv) == 1):
         webbrowser.open(url)
 
     try:
@@ -302,13 +318,15 @@ def main(argv: list[str] | None = None) -> int:
                     cfg.save()
                 Overlay(app, cfg.overlay_opacity,
                         cfg.overlay_x, cfg.overlay_y,
-                        on_move=_save_pos).run()
+                        on_move=_save_pos, compact=cfg.compact_hud, url=url).run()
             except Exception as exc:  # 无显示环境等：降级为仅仪表盘
                 print(f"[MidwayHud] 悬浮窗不可用（{exc}），仅运行仪表盘 {url}")
                 thread.join()
     except KeyboardInterrupt:
         pass
     finally:
+        server.shutdown()
+        server.server_close()
         if collector:
             collector.stop()
     return 0

@@ -103,6 +103,7 @@ class TestServer(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 404)
         finally:
             server.shutdown()
+            server.server_close()
 
 
 class TestSaveSample(unittest.TestCase):

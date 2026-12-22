@@ -233,6 +233,7 @@ class TestAugmentApi(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 400)
         finally:
             server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

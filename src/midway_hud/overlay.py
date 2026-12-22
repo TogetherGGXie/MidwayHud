@@ -78,13 +78,81 @@ def _first_reason(entry: dict, limit: int = 26) -> str:
     return _trunc(reasons[0], limit) if reasons else ""
 
 
-def overlay_text(payload: dict) -> str:
+def overlay_text(payload: dict, compact: bool = False) -> str:
     """state_payload -> HUD 文本（纯函数，场景感知）。"""
     state = payload.get("state") or {}
     rec = payload.get("recommendations") or {}
     scene = state.get("scene", "unknown")
     gold = state.get("gold")  # None=未知，显示 ? 且不算差价（v0.2.8）
     lines: list[str] = []
+
+    # 紧凑模式只显示局内此刻需要采取的动作，避免悬浮窗遮挡画面。
+    if compact:
+        hero = rec.get("hero") or {}
+        name = hero.get("name_zh") or "未识别英雄"
+        lines.append(f"{name} · {SCENE_ZH.get(scene, scene)} · 金币 {gold if gold is not None else '?'}")
+        age = state.get("screen_age_sec")
+        extract = payload.get("extract", {})
+        screen = payload.get("screen", {})
+        if extract.get("running"):
+            lines.append(_trunc(extract.get("message") or "正在生成图标", 22))
+        elif screen.get("last_error") or (age is not None and age > 3):
+            lines.append(_trunc(screen.get("last_error") or "识别暂停，请切回游戏", 24))
+            scene = "unknown"
+        elif age is None:
+            lines.append("等待首帧 · 双击此处手动选择英雄")
+        if scene == "souvenir":
+            slots = (rec.get("souvenir_compare") or {}).get("slots") or []
+            if slots:
+                lines.append("纪念品 " + "  ".join(
+                    f"{slot['slot']}:{'★' if slot.get('pick') else ''}{_trunc(slot.get('name') or '未识别', 12)}"
+                    for slot in slots[:3]))
+            else:
+                lines.append("纪念品卡识别中")
+            lines.append("Ctrl+Alt+1/2/3 确认所选卡位")
+        elif scene == "augment":
+            candidates = state.get("augment_candidates") or []
+            if any(candidates):
+                lines.append("强化 " + "  ".join(
+                    f"{i + 1}:{_trunc(candidate or '未识别', 12)}"
+                    for i, candidate in enumerate(candidates[:3])))
+            else:
+                lines.append("强化卡识别中")
+            lines.append("Ctrl+Alt+1/2/3 确认所选卡位")
+        elif scene == "shop":
+            offers = state.get("shop_offers") or []
+            items = rec.get("items") or []
+            choice = next((i for i in items if i.get("in_shop") and i.get("in_route")), None)
+            if choice:
+                price = choice.get("cost") or 0
+                afford = " · 可买" if choice.get("affordable") else (
+                    f" · 差 {price - gold}" if price and gold is not None else "")
+                lines.append(f"优先 {choice['name']} · {price or '?'} 金{afford}")
+            elif offers:
+                lines.append("商店 " + "、".join(offers[:2]))
+            else:
+                lines.append("等待商店识别")
+            order = rec.get("buy_order") or {}
+            if order.get("next_item"):
+                lines.append(f"路线下一件 {order['next_item']} · Ctrl+Alt+B 标记购买")
+        else:
+            items = rec.get("items") or []
+            if items:
+                top = items[0]
+                lines.append(f"推荐 {top['name']} · {top.get('cost') or '?'} 金")
+                target = (rec.get("buy_order") or {}).get("next_item")
+                if target:
+                    lines.append(f"Ctrl+Alt+B 记为已买 · {target}")
+            elif rec.get("buy_order"):
+                lines.append("路线装备已买齐")
+            else:
+                lines.append("切换英雄以生成装备建议")
+        route = rec.get("route") or {}
+        if route.get("locked"):
+            lines.append(f"路线已锁定 · {route.get('active_route', '')}")
+        elif route.get("suggested_route"):
+            lines.append("有路线建议 · Ctrl+Alt+L 接受")
+        return "\n".join(lines[:5])
 
     # 顶栏：英雄 · 场景 · 金币 · 章节/难度/生命 · 识别新鲜度
     hero = rec.get("hero") or {}
@@ -190,7 +258,7 @@ def overlay_text(payload: dict) -> str:
         offers = state.get("shop_offers") or []
         if not offers:
             lines.append("  等待识别商品…")
-        for name in offers[:12]:
+        for name in offers[:5 if compact else 12]:
             entry = item_by_name.get(name)
             mark = "★ " if entry else "  "
             cost = (entry or {}).get("cost") or 0
@@ -205,7 +273,7 @@ def overlay_text(payload: dict) -> str:
     # 装备推荐 top5：价格 / 还差多少 / 第一条理由
     if items:
         lines += ["", "下一步装备："]
-        for item in items[:5]:
+        for item in items[:3 if compact else 5]:
             cost = item.get("cost") or 0
             if cost:
                 money = f"{cost}金" + ("" if gold is None else
@@ -217,16 +285,16 @@ def overlay_text(payload: dict) -> str:
             lines.append(f"  {item['name']}（{item['score']}）{money}"
                          + (f" — {reason}" if reason else ""))
     # 非选择场景也给纪念品推荐速览
-    if scene != "souvenir" and rec.get("souvenirs"):
+    if scene != "souvenir" and rec.get("souvenirs") and not compact:
         lines += ["", "纪念品推荐：" + "、".join(
             ("★" if s.get("pick") else "") + f"{s['name']}({s['score']})"
             for s in rec["souvenirs"][:3])]
 
     owned_items = rec.get("owned_items") or []
-    if owned_items:
+    if owned_items and not compact:
         lines.append("已有装备: " + _trunc("、".join(owned_items), 56))
     owned_souvenirs = state.get("owned_souvenirs") or []
-    if owned_souvenirs:
+    if owned_souvenirs and not compact:
         lines.append("已有纪念品: " + _trunc("、".join(owned_souvenirs), 54))
     # 强化栏常驻一行（v0.2.5），空时不占地方
     owned_augments = [a for a in (rec.get("owned_augments")
@@ -255,13 +323,16 @@ class Overlay:
     WIDTH = 400
 
     def __init__(self, app, opacity: float = 0.92, x: int = 24, y: int = 120,
-                 on_move=None):
+                 on_move=None, compact: bool = True, url: str = ""):
         try:
             import tkinter as tk
         except ImportError as exc:
             raise OverlayUnavailable("tkinter 不可用") from exc
         self.tk = tk
         self.app = app
+        self.compact = compact
+        self.url = url
+        self.width = 330 if compact else self.WIDTH
         try:
             self.root = tk.Tk()
         except tk.TclError as exc:
@@ -274,17 +345,23 @@ class Overlay:
             root.attributes("-alpha", opacity)
         except tk.TclError:
             pass
-        root.geometry(f"{self.WIDTH}x420+{x}+{y}")
+        root.geometry(f"{self.width}x300+{x}+{y}")
         root.configure(bg="#171208")
 
-        self.title = tk.Label(root, text="MidwayHud", fg="#e8b64c", bg="#171208",
+        bar = tk.Frame(root, bg="#171208")
+        bar.pack(fill="x", padx=8, pady=(6, 0))
+        for label, callback in [("退出", root.destroy), ("隐藏", self._toggle_visible),
+                                ("切换", self._toggle_mode), ("面板", self._open_dashboard)]:
+            tk.Button(bar, text=label, command=callback, bd=0, padx=5,
+                      fg="#d5cab6", bg="#292119", font=("Microsoft YaHei", 9)).pack(side="right")
+        self.title = tk.Label(bar, text="MidwayHud", fg="#e8b64c", bg="#171208",
                               font=("Microsoft YaHei", 12, "bold"), anchor="w")
-        self.title.pack(fill="x", padx=10, pady=(8, 0))
+        self.title.pack(side="left", fill="x", expand=True)
         self.body = tk.Label(root, text="等待屏幕识别…", fg="#f0e6d6", bg="#171208",
                              font=("Microsoft YaHei", 10), anchor="nw",
-                             justify="left", wraplength=self.WIDTH - 20)
+                             justify="left", wraplength=self.width - 20)
         self.body.pack(fill="both", expand=True, padx=10, pady=6)
-        hint = tk.Label(root, text="Ctrl+Alt+1/2/3确认候选 · B已买 · L锁路线 · H隐藏 · 拖标题移动",
+        hint = tk.Label(root, text="Ctrl+Alt+H 显示或隐藏  ·  双击正文开面板",
                         fg="#b8a888", bg="#171208", font=("Microsoft YaHei", 8))
         hint.pack(fill="x", padx=10, pady=(0, 8))
 
@@ -297,7 +374,7 @@ class Overlay:
         self.title.bind("<ButtonPress-1>", self._start_drag)
         self.title.bind("<B1-Motion>", self._on_drag)
         self.title.bind("<ButtonRelease-1>", self._end_drag)
-        root.bind("<Double-Button-1>", lambda _e: root.destroy())
+        self.body.bind("<Double-Button-1>", self._open_dashboard)
         root.update_idletasks()
         self._apply_window_styles()
         self._assert_topmost()
@@ -396,9 +473,15 @@ class Overlay:
     def _refresh_now(self) -> None:
         try:
             self.body.configure(
-                text=overlay_text(self.app.state_payload()))
+                text=overlay_text(self.app.hud_payload(), self.compact))
         except Exception:
             pass
+
+    def _toggle_mode(self) -> None:
+        self.compact = not self.compact
+        self.width = 330 if self.compact else self.WIDTH
+        self.body.configure(wraplength=self.width - 20)
+        self._refresh_now()
 
     def _toggle_visible(self) -> None:
         self._visible = not self._visible
@@ -407,6 +490,11 @@ class Overlay:
             self._assert_topmost()
         else:
             self.root.withdraw()
+
+    def _open_dashboard(self, _event=None) -> None:
+        if self.url:
+            import webbrowser
+            webbrowser.open(self.url)
 
     def _start_drag(self, event) -> None:
         self._drag = (event.x, event.y)
@@ -426,16 +514,16 @@ class Overlay:
 
     def _refresh(self) -> None:
         try:
-            text = overlay_text(self.app.state_payload())
+            text = overlay_text(self.app.hud_payload(), self.compact)
             self.body.configure(text=text)
-            # 高度随内容自适应（估算行高，夹在 220–760 之间不遮太多画面）
-            visual_lines = sum(max(1, (len(line) + 27) // 28)
-                               for line in text.split("\n"))
-            height = max(220, min(760, 64 + visual_lines * 19))
-            if abs(height - self.root.winfo_height()) > 12:
-                self.root.geometry(
-                    f"{self.WIDTH}x{height}+{self.root.winfo_x()}"
-                    f"+{self.root.winfo_y()}")
+            self.root.update_idletasks()
+            height = min(self.root.winfo_reqheight(), self.root.winfo_screenheight())
+            x, y = self.root.winfo_x(), self.root.winfo_y()
+            left = max(0, min(x, self.root.winfo_screenwidth() - self.width))
+            top = max(0, min(y, self.root.winfo_screenheight() - height))
+            if (self.root.winfo_width(), self.root.winfo_height(), x, y) != (
+                    self.width, height, left, top):
+                self.root.geometry(f"{self.width}x{height}+{left}+{top}")
         except Exception as exc:  # HUD 不能因刷新失败崩掉
             self.body.configure(text=f"刷新失败: {exc}")
         self.root.after(500, self._refresh)  # v0.2.9 刷新提速

@@ -1,7 +1,7 @@
 """Windows 屏幕捕获（ctypes GDI，零依赖、零注入）。
 
 抓 Dota 2 窗口客户区：EnumWindows 按标题匹配 "Dota 2"，
-失败回退前台窗口，再失败回退主屏。只读可见像素，不读游戏
+失焦时暂停采集。只读可见像素，不读游戏
 内存、不注入、不改游戏文件。非 Windows 明确抛错，不假装可用。
 
 前提：游戏用无边框/窗口化；独占全屏下 GDI 可能抓到黑帧。
@@ -79,10 +79,39 @@ def _user32_gdi32():
     from ctypes import wintypes
     user32 = ctypes.windll.user32
     gdi32 = ctypes.windll.gdi32
+    user32.GetForegroundWindow.restype = wintypes.HWND
     user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
     user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR,
                                       ctypes.c_int]
     user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.GetClientRect.restype = wintypes.BOOL
+    user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+    user32.ClientToScreen.restype = wintypes.BOOL
+    user32.GetDC.argtypes = [wintypes.HWND]
+    user32.GetDC.restype = wintypes.HDC
+    user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+    user32.ReleaseDC.restype = ctypes.c_int
+    gdi32.CreateCompatibleDC.argtypes = [wintypes.HDC]
+    gdi32.CreateCompatibleDC.restype = wintypes.HDC
+    gdi32.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
+    gdi32.CreateCompatibleBitmap.restype = wintypes.HBITMAP
+    gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
+    gdi32.SelectObject.restype = wintypes.HGDIOBJ
+    gdi32.BitBlt.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                             ctypes.c_int, wintypes.HDC, ctypes.c_int, ctypes.c_int,
+                             wintypes.DWORD]
+    gdi32.BitBlt.restype = wintypes.BOOL
+    gdi32.GetDIBits.argtypes = [wintypes.HDC, wintypes.HBITMAP, ctypes.c_uint,
+                                ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p,
+                                ctypes.c_uint]
+    gdi32.GetDIBits.restype = ctypes.c_int
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    gdi32.DeleteObject.restype = wintypes.BOOL
+    gdi32.DeleteDC.argtypes = [wintypes.HDC]
+    gdi32.DeleteDC.restype = wintypes.BOOL
     return ctypes, wintypes, user32, gdi32
 
 
@@ -90,6 +119,33 @@ def find_dota_window() -> int:
     """按标题找 Dota 2 窗口；找不到返回 0。"""
     ctypes, wintypes, user32, _gdi = _user32_gdi32()
     found: list[int] = []
+
+    def is_dota_process(hwnd: int) -> bool:
+        """标题可被浏览器伪造，额外确认窗口属于 dota2.exe。"""
+        pid = wintypes.DWORD()
+        if not user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)) or not pid.value:
+            return False
+        try:
+            kernel32 = ctypes.windll.kernel32
+            psapi = ctypes.windll.psapi
+            access = 0x1000 | 0x0400  # QUERY_LIMITED_INFORMATION | VM_READ
+            kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            handle = kernel32.OpenProcess(access, False, pid.value)
+            if not handle:
+                return False
+            try:
+                buf = ctypes.create_unicode_buffer(260)
+                psapi.GetModuleBaseNameW.argtypes = [wintypes.HANDLE, wintypes.HANDLE,
+                                                     wintypes.LPWSTR, wintypes.DWORD]
+                psapi.GetModuleBaseNameW.restype = wintypes.DWORD
+                name = psapi.GetModuleBaseNameW(handle, None, buf, len(buf))
+                return bool(name) and buf.value.lower() == "dota2.exe"
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:
+            # 受权限/精简系统影响无法查进程名时，标题白名单仍是安全兜底。
+            return True
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def callback(hwnd, _lparam):
@@ -100,7 +156,10 @@ def find_dota_window() -> int:
             return True
         buf = ctypes.create_unicode_buffer(length + 1)
         user32.GetWindowTextW(hwnd, buf, length + 1)
-        if "dota 2" in buf.value.lower():
+        title = buf.value.strip().lower()
+        # Steam 启动参数和本地化可能在标题后追加版本/渲染器信息，
+        # 只接受以 Dota 2 开头的标题，避免把浏览器搜索结果误当游戏。
+        if (title == "dota 2" or title.startswith("dota 2 -")) and is_dota_process(hwnd):
             found.append(hwnd)
             return False
         return True
@@ -109,29 +168,22 @@ def find_dota_window() -> int:
     return found[0] if found else 0
 
 
-class _Rect:
-    pass
-
-
 def capture_frame(hwnd: int | None = None) -> Frame:
-    """抓一帧：指定窗口客户区 / Dota 2 窗口 / 前台窗口 / 主屏。"""
+    """只截取前台游戏客户区，切出后暂停。"""
     ctypes, wintypes, user32, gdi32 = _user32_gdi32()
-
     target = hwnd if hwnd is not None else find_dota_window()
     if not target:
-        target = user32.GetForegroundWindow()
-    if target:
-        rect = wintypes.RECT()
-        if not user32.GetClientRect(target, ctypes.byref(rect)):
-            raise CaptureUnavailable("无法获取游戏窗口客户区")
-        width, height = rect.right - rect.left, rect.bottom - rect.top
-        origin = wintypes.POINT(0, 0)
-        user32.ClientToScreen(target, ctypes.byref(origin))
-        src_x, src_y = origin.x, origin.y
-    else:
-        width = user32.GetSystemMetrics(0)   # SM_CXSCREEN
-        height = user32.GetSystemMetrics(1)  # SM_CYSCREEN
-        src_x = src_y = 0
+        raise CaptureUnavailable("等待 Dota 2 启动")
+    if user32.GetForegroundWindow() != target or user32.IsIconic(target):
+        raise CaptureUnavailable("切回 Dota 2 后自动恢复识别")
+    rect = wintypes.RECT()
+    if not user32.GetClientRect(target, ctypes.byref(rect)):
+        raise CaptureUnavailable("无法获取游戏窗口客户区")
+    width, height = rect.right - rect.left, rect.bottom - rect.top
+    origin = wintypes.POINT(0, 0)
+    if not user32.ClientToScreen(target, ctypes.byref(origin)):
+        raise CaptureUnavailable("无法定位游戏窗口")
+    src_x, src_y = origin.x, origin.y
     if width <= 0 or height <= 0:
         raise CaptureUnavailable(f"捕获区域尺寸非法: {width}x{height}")
 
@@ -168,7 +220,9 @@ def capture_frame(hwnd: int | None = None) -> Frame:
         buffer = ctypes.create_string_buffer(width * height * 4)
         lines = gdi32.GetDIBits(mem_dc, bitmap, 0, height, buffer,
                                 ctypes.byref(header), 0)
-        if lines == 0:
+        if user32.GetForegroundWindow() != target:
+            raise CaptureUnavailable("切回 Dota 2 后自动恢复识别")
+        if lines != height:
             raise CaptureUnavailable("GetDIBits 读取像素失败")
         bgra = buffer.raw
         rgb = bytearray(width * height * 3)

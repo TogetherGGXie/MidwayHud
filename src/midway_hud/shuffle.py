@@ -126,6 +126,11 @@ class ManualBoard:
         self.cells[index] = reward
 
     def swap(self, a: int, b: int) -> None:
+        if not isinstance(a, int) or isinstance(a, bool) or \
+                not isinstance(b, int) or isinstance(b, bool):
+            raise ValueError("格子下标必须是整数")
+        if not 0 <= a < len(self.cells) or not 0 <= b < len(self.cells):
+            raise ValueError("格子下标超出 0-23")
         self.cells[a], self.cells[b] = self.cells[b], self.cells[a]
 
     def open_cell(self, index: int) -> str:

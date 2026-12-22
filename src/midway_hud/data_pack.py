@@ -66,6 +66,15 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
     cat_augments = catalog.get("augments", {}) or {}
     cat_heroes = catalog.get("heroes", {}) or {}
 
+    # 同名普通物品与活动古董以英雄池中的版本为准，保留两种 ID 的映射。
+    pool_ids = {item for hero in cat_heroes.values()
+                for item in hero.get("pool_items", [])}
+    by_display = {}
+    for internal, record in cat_items.items():
+        name = record.get("name_zh")
+        if name and (name not in by_display or internal in pool_ids):
+            by_display[name] = internal
+    aliases = {}
     # ---- 装备
     by_internal = {meta["internal"]: name
                    for name, meta in merged["items"].items()
@@ -76,7 +85,10 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
             by_en[record["name_en"].lower()] = (internal, record)
     for name, meta in merged["items"].items():
         hit = None
-        if meta.get("internal") in cat_items:
+        preferred = by_display.get(name)
+        if preferred in pool_ids and meta.get("internal") not in pool_ids:
+            hit = (preferred, cat_items[preferred])
+        elif meta.get("internal") in cat_items:
             hit = (meta["internal"], cat_items[meta["internal"]])
         elif name.lower() in by_en:
             hit = by_en[name.lower()]
@@ -87,9 +99,15 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
                     break
         if hit:
             internal, record = hit
-            meta["internal"] = meta.get("internal") or internal
-            if not meta.get("cost") and record.get("cost"):
-                meta["cost"] = record["cost"]
+            if meta.get("internal") and meta["internal"] != internal:
+                aliases[meta["internal"]] = name
+            meta["internal"] = internal
+            if record.get("cost"):
+                # 保留 seed 的稳定兼容字段，同时记录本机游戏当前价格。
+                # 推荐引擎优先使用 catalog_cost，旧数据包仍可继续读取 cost。
+                meta["catalog_cost"] = record["cost"]
+                if not meta.get("cost"):
+                    meta["cost"] = record["cost"]
             if record.get("recipe"):
                 meta["recipe"] = record["recipe"]
             if record.get("slots"):
@@ -100,6 +118,10 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
             continue
         display = record.get("name_zh") or record.get("name_en") or internal
         if display in merged["items"]:
+            aliases[internal] = display
+            continue
+        if display in by_display and by_display[display] != internal:
+            aliases[internal] = display
             continue
         merged["items"][display] = {
             "internal": internal, "cost": record.get("cost") or 0,
@@ -108,6 +130,13 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
             "antique": bool(record.get("antique")),
             "source": "catalog",
         }
+
+    merged["item_aliases"] = aliases
+    for meta in merged["items"].values():
+        internal = meta.get("internal") or ""
+        recipe = cat_items.get("item_recipe_" + internal.removeprefix("item_"), {})
+        if not meta.get("recipe") and recipe.get("recipe"):
+            meta["recipe"] = recipe["recipe"]
 
     # ---- 纪念品
     rename: dict[str, str] = {}
@@ -123,7 +152,7 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
         if entry is not None:
             entry["internal"] = internal
             if record.get("heroes"):
-                entry["heroes"] = record["heroes"]
+                entry["pool_heroes"] = record["heroes"]
             # seed 里中文名缺失（=英文名）时用提取中文名替换
             if record.get("name_zh") and \
                     entry["name_zh"] == entry["name_en"] and \
@@ -139,7 +168,7 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
             "name_zh": display_zh,
             "name_en": record.get("name_en") or display_zh,
             "internal": internal,
-            "heroes": record.get("heroes", []),
+            "heroes": [], "pool_heroes": record.get("heroes", []),
             "tags": [], "base_score": 55, "source": "catalog",
         }
         merged["souvenirs"].append(new_entry)
@@ -165,6 +194,8 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
         if record:
             hero["pool_items"] = record.get("pool_items", [])
             hero["pool_souvenirs"] = record.get("pool_souvenirs", [])
+            if catalog.get("extract_revision", 0) >= 2:
+                _adapt_routes(hero, merged["items"])
             if not hero.get("name_en") and record.get("name_en"):
                 hero["name_en"] = record["name_en"]
     merged["catalog"] = {
@@ -175,6 +206,32 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
                             "icons_total_ok", "pool_status")},
     }
     return validate(merged)
+
+
+def _adapt_routes(hero, items):
+    """仅对可完整替换的路线使用英雄池；缺数据时保留原始路线。"""
+    available = set(hero["pool_items"])
+    choices = [n for n, m in items.items()
+               if m.get("internal") in available and m.get("tags") and m.get("cost")]
+    for route in hero["routes"]:
+        names = list(route["items"])
+        if len(choices) < len(names):
+            continue
+        replaced = {}
+        for index, name in enumerate(names):
+            meta = items.get(name, {})
+            if not meta.get("internal") or meta["internal"] in available:
+                continue
+            tags = set(meta.get("tags", []))
+            def priority(candidate):
+                shared = tags.intersection(items[candidate]["tags"])
+                return (len(shared), "保命" in items[candidate]["tags"],
+                        -abs(items[candidate]["cost"] - (meta.get("cost") or 0)))
+            choice = max((n for n in choices if n not in names), key=priority)
+            names[index] = choice
+            replaced[choice] = name
+        route["items"] = names
+        route["replacements"] = replaced
 
 
 class DataPack:
@@ -189,6 +246,7 @@ class DataPack:
             meta["internal"]: name
             for name, meta in self.items.items() if meta.get("internal")
         }
+        self.item_by_internal.update(data.get("item_aliases", {}))
         self.souvenirs = {s["name_zh"]: s for s in data["souvenirs"]}
         self.souvenir_by_en = {s["name_en"].lower(): s for s in data["souvenirs"]}
         self.souvenir_by_internal = {

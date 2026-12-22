@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import threading
 import time
 from datetime import datetime
@@ -30,6 +31,41 @@ SAMPLE_LABELS = {"combat": "战斗", "shop": "商店",
 SAMPLE_DELAY_SEC = 4.0
 
 
+def _manual_payload_error(body: dict) -> str:
+    """Reject malformed manual state before it reaches the shared store."""
+    ranges = {"difficulty": (0, 6), "chapter": (0, 3),
+              "round_no": (0, 10_000), "lives": (-1, 99),
+              "hero_level": (0, 30), "augment_target": (0, 20),
+              "gold": (0, 1_000_000)}
+    list_fields = {"owned_souvenirs", "souvenir_candidates", "shop_offers",
+                   "teammates", "manual_items", "owned_augments",
+                   "core_augments"}
+    string_fields = {"manual_hero_id", "locked_route", "opening_souvenir"}
+    for key, value in body.items():
+        if key in ranges:
+            if value is None and key == "gold":
+                continue
+            if isinstance(value, bool):
+                return f"{key} 必须是数字"
+            if not isinstance(value, int):
+                return f"{key} 必须是整数"
+            number = value
+            low, high = ranges[key]
+            if not low <= number <= high:
+                return f"{key} 范围应为 {low}–{high}"
+        elif key in list_fields:
+            if not isinstance(value, list) or len(value) > 100:
+                return f"{key} 必须是最多 100 项的列表"
+            if key == "souvenir_candidates" and len(value) > 3:
+                return "纪念品最多三张"
+            if any(not isinstance(v, str) and not (
+                    key == "souvenir_candidates" and v is None) for v in value):
+                return f"{key} 只能包含文本"
+        elif key in string_fields and not isinstance(value, str):
+            return f"{key} 必须是文本"
+    return ""
+
+
 class App:
     def __init__(self, pack: DataPack, shuffle_exe: str = "",
                  collector=None, samples_dir: Path | None = None,
@@ -37,14 +73,14 @@ class App:
                  config_dir_path: Path | None = None,
                  dota_path: str = "") -> None:
         self.pack = pack
+        self.base_pack = None
         self.store = StateStore(persist_path=persist_path)
         self.board = ManualBoard()
         self.shuffle = CompanionManager(shuffle_exe)
         self.collector = collector  # ScreenCollector 或 None（--no-screen）
         self.samples_dir = samples_dir or (Path.cwd() / "samples")
         # 本地提取（v0.3.0）：产物落配置目录，回调由 app.py 注入
-        # （热加载模板进识别器）；无 catalog 时仪表盘提示提取，
-        # 不自动偷跑长任务。
+        # （热加载模板进识别器）。
         self.config_dir_path = config_dir_path
         self.dota_path = dota_path
         self.on_extracted = None  # callable(templates_dir: Path)
@@ -81,7 +117,7 @@ class App:
                                progress=progress)
         catalog = load_catalog(self.config_dir_path / "catalog.json")
         if catalog is not None:
-            self.pack = DataPack(merge_catalog(load_seed(), catalog))
+            self.pack = DataPack(merge_catalog(self.base_pack or load_seed(), catalog))
             if self.collector is not None:
                 self.collector.pack = self.pack
         if self.on_extracted is not None:
@@ -143,7 +179,7 @@ class App:
         if label not in SAMPLE_LABELS:
             return {"ok": False, "error": f"未知样本标签: {label}"}
         collector = self.collector
-        if getattr(collector, "last_frame", None) is None:
+        if collector is None or (delay_sec <= 0 and collector.last_frame is None):
             return {"ok": False,
                     "error": "还没有可用的游戏画面（屏幕采集未启动或游戏不在前台），"
                              "进局后再点"}
@@ -205,6 +241,9 @@ class App:
         返回 None；成功返回候选名。
         """
         state = self.store.get()
+        if self.collector and (self.collector.last_error or
+                               time.time() - state.last_screen_at > 3):
+            return None
         if state.scene == "souvenir":
             candidates, add = state.souvenir_candidates, \
                 self.store.add_owned_souvenir
@@ -244,23 +283,27 @@ class App:
         if self.collector is not None:
             self.collector.reset_filter()
 
-    def state_payload(self) -> dict:
+    def hud_payload(self) -> dict:
         state = self.store.get()
         return {
             "state": state.to_dict(),
             "recommendations": recommend_all(state, self.pack),
-            "shuffle": self.shuffle.status(),
             "board": self.board.to_dict(),
             "screen": (self.collector.status() if self.collector
                        else {"running": False, "last_error": "屏幕采集未启用"}),
-            "samples": self.samples_status(),
             "extract": dict(self.extract_state),
         }
 
 
+    def state_payload(self) -> dict:
+        return {**self.hud_payload(), "shuffle": self.shuffle.status(),
+                "samples": self.samples_status()}
+
+
 def make_handler(app: App):
     class Handler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
+        # 本地 UI 使用短连接。异常请求和临时客户端能及时释放 socket。
+        protocol_version = "HTTP/1.0"
 
         def log_message(self, *args):  # 静默，避免刷屏
             pass
@@ -269,6 +312,8 @@ def make_handler(app: App):
             self.send_response(code)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(body)
 
@@ -276,14 +321,15 @@ def make_handler(app: App):
             self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
                        "application/json; charset=utf-8")
 
-        def _read_json(self) -> dict:
-            length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0 or length > 1_000_000:
-                return {}
+        def _read_json(self) -> dict | None:
             try:
-                return json.loads(self.rfile.read(length).decode("utf-8"))
+                length = int(self.headers.get("Content-Length") or 0)
+                if length <= 0 or length > 1_000_000:
+                    return None
+                value = json.loads(self.rfile.read(length).decode("utf-8"))
+                return value if isinstance(value, dict) else None
             except (ValueError, UnicodeDecodeError):
-                return {}
+                return None
 
         def _is_local(self) -> bool:
             return self.client_address[0] in ("127.0.0.1", "::1")
@@ -306,6 +352,7 @@ def make_handler(app: App):
                                for h in app.pack.data["heroes"]],
                     "souvenirs": [s["name_zh"] for s in app.pack.data["souvenirs"]],
                     "items": sorted(app.pack.items.keys()),
+                    "augments": sorted(app.pack.augments),
                     "patch": app.pack.patch,
                 })
             elif self.path == "/api/diagnostics":
@@ -332,8 +379,29 @@ def make_handler(app: App):
             if not self._is_local():
                 self._json(403, {"error": "local only"})
                 return
+            origin = self.headers.get("Origin")
+            if origin and origin not in {
+                    f"http://{host}:{self.server.server_port}"
+                    for host in ("127.0.0.1", "localhost")}:
+                self._json(403, {"error": "只接受本地仪表盘请求"})
+                return
             body = self._read_json()
-            if self.path == "/api/manual":
+            if body is None:
+                self._json(400, {"error": "请求体必须是有效 JSON 对象"})
+                return
+            if self.path in ("/api/item", "/api/augment", "/api/souvenir"):
+                name = body.get("name")
+                if not isinstance(name, str) or not name.strip() or len(name) > 200:
+                    self._json(400, {"error": "请填写有效名称"})
+                    return
+            if self.path == "/api/souvenir":
+                app.store.add_owned_souvenir(name)
+                self._json(200, app.state_payload())
+            elif self.path == "/api/manual":
+                error = _manual_payload_error(body)
+                if error:
+                    self._json(400, {"error": error})
+                    return
                 app.store.update_manual(body)
                 self._json(200, app.state_payload())
             elif self.path == "/api/augment":
@@ -374,13 +442,20 @@ def make_handler(app: App):
                 self._json(200, app.state_payload())
             elif self.path == "/api/board/mark":
                 try:
-                    app.board.mark(int(body["index"]), str(body["reward"]))
+                    index = body["index"]
+                    if not isinstance(index, int) or isinstance(index, bool):
+                        raise ValueError("格子下标必须是整数")
+                    app.board.mark(index, str(body["reward"]))
                 except (KeyError, ValueError) as exc:
                     self._json(400, {"error": str(exc)})
                     return
                 self._json(200, app.board.to_dict())
             elif self.path == "/api/board/swap":
-                app.board.swap(int(body["a"]), int(body["b"]))
+                try:
+                    app.board.swap(body["a"], body["b"])
+                except (KeyError, TypeError, ValueError, IndexError) as exc:
+                    self._json(400, {"error": str(exc)})
+                    return
                 self._json(200, app.board.to_dict())
             elif self.path == "/api/board/reset":
                 app.board = ManualBoard()
@@ -403,7 +478,24 @@ def make_handler(app: App):
     return Handler
 
 
+class _SingleInstanceHTTPServer(ThreadingHTTPServer):
+    """本机服务不允许地址复用，避免 Windows 上双实例同时监听。"""
+
+    allow_reuse_address = False
+
+    def server_bind(self) -> None:
+        # SO_EXCLUSIVEADDRUSE prevents another process from stealing the
+        # listener on Windows even when the platform's reuse semantics differ.
+        option = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+        if option is not None:
+            try:
+                self.socket.setsockopt(socket.SOL_SOCKET, option, 1)
+            except OSError:
+                pass
+        super().server_bind()
+
+
 def serve(app: App, port: int) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+    server = _SingleInstanceHTTPServer(("127.0.0.1", port), make_handler(app))
     server.daemon_threads = True
     return server

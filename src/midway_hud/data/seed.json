@@ -944,7 +944,7 @@
    ]
   },
   "永恒遗物": {
-   "internal": "item_ethereal_blade",
+   "internal": "item_dc_timeless_relic",
    "cost": 5375,
    "tags": [
     "法系",
@@ -962,8 +962,8 @@
    ]
   },
   "风之杖": {
-   "internal": "item_cyclone",
-   "cost": 2725,
+   "internal": "item_wind_waker",
+   "cost": 6800,
    "tags": [
     "保命",
     "机动"

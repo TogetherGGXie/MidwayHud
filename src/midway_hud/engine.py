@@ -111,6 +111,7 @@ def buy_order(state: RunState, pack: DataPack) -> dict | None:
                               owned_item_names(state, pack), state.chapter,
                               manual_names=state.manual_items)
     order["route"] = route.get("name", "")
+    order["replacements"] = route.get("replacements", {})
     return order
 
 
@@ -138,7 +139,7 @@ def recommend_items(state: RunState, pack: DataPack, limit: int = 6) -> list[dic
         if name in owned:
             continue
         meta = pack.items.get(name, {})
-        cost = meta.get("cost") or 0
+        cost = meta.get("catalog_cost") or meta.get("cost") or 0
         score = 100 - idx * 12
         reasons = [f"路线第 {idx + 1} 件"]
         if locked:
@@ -168,24 +169,39 @@ def recommend_items(state: RunState, pack: DataPack, limit: int = 6) -> list[dic
         if state.chapter == 1 and idx >= 4:
             score -= 8
             reasons.append("第一章先成型前三件，终局装后置")
+        replaced = route_entry.get("replacements", {}).get(name)
+        if replaced:
+            reasons.append(f"英雄装备池中没有{replaced}，改选{name}")
+        parts = [pack.item_name_zh(i) for i in meta.get("recipe", [])]
+        on_sale = [part for part in parts if part in state.shop_offers and part not in owned]
         if name in state.shop_offers:
             score += 40
-            reasons.append("商店当前有售")
+            reasons.insert(0, "商店当前有售")
+        elif on_sale:
+            score += 14
+            reasons.insert(0, "在售散件：" + "、".join(on_sale))
         results.append({"name": name, "score": score, "cost": cost,
                         "reasons": reasons, "tags": tags, "in_route": True})
     # 商店里有、但不在路线上的装备也提示（避免错过限时特惠）；
     # 已锁定路线时降权，避免被路线外装备带偏
-    for offer in state.shop_offers:
+    for offer in dict.fromkeys(state.shop_offers):
         if offer not in route and offer not in owned:
             score = 10 if locked else 30
             reason = (f"商店当前有售，但已锁定路线「{route_entry.get('name', '')}」，"
                       "路线外装备降权" if locked
                       else "商店当前有售，但不在本路线内，按需考虑")
-            results.append({"name": offer, "score": score, "cost": (pack.items.get(offer) or {}).get("cost", 0),
+            offer_meta = pack.items.get(offer) or {}
+            results.append({"name": offer, "score": score, "cost": offer_meta.get("catalog_cost") or offer_meta.get("cost") or 0,
                             "reasons": [reason],
                             "tags": (pack.items.get(offer) or {}).get("tags", []),
                             "in_route": False})
-    results.sort(key=lambda r: -r["score"])
+    def priority(item):
+        available = item["name"] in state.shop_offers and item["in_route"]
+        affordable = state.gold is not None and 0 < item["cost"] <= state.gold
+        item["in_shop"] = item["name"] in state.shop_offers
+        item["affordable"] = affordable if item["cost"] and state.gold is not None else None
+        return (available and affordable, available, item["score"])
+    results.sort(key=priority, reverse=True)
     return results[:limit]
 
 
@@ -243,7 +259,7 @@ def recommend_souvenirs(state: RunState, pack: DataPack,
             reasons.append(f"{hero['name_zh']} 热门/专属纪念品")
         if hero and entry["name_zh"] in hero.get("popular_souvenirs", []):
             score += 10
-            reasons.append("社区高难构筑常见选择")
+            reasons.append("英雄路线热门选择")
             if route_status(state, pack)["locked"]:
                 score += 10
                 reasons.append(f"已锁定路线「{state.locked_route}」，路线热门纪念品加权")
@@ -271,7 +287,7 @@ def recommend_souvenirs(state: RunState, pack: DataPack,
                         "partners": souvenir_partners(entry["name_zh"], pack),
                         "reasons": reasons or ["通用强度"]})
     results.sort(key=lambda r: -r["score"])
-    if results:
+    if results and results[0]["known"]:
         results[0]["pick"] = True
     return results
 
@@ -310,7 +326,7 @@ def team_gaps(state: RunState, pack: DataPack) -> list[str]:
     """队伍职能缺口提示（队友由手动补录）。"""
     if not state.teammates:
         return []
-    roles: set[str] = set()
+    roles = set((pack.hero(state.effective_hero_id) or {}).get("roles", []))
     for mate in state.teammates:
         hero = pack.hero(mate)
         if hero:
@@ -334,7 +350,8 @@ def souvenir_compare(state: RunState, pack: DataPack) -> dict:
             slots.append({"slot": i, "name": None, "known": False,
                           "unrecognized": True})
             continue
-        entry = dict(scored.get(name) or {"name": name, "score": 40,
+        canonical = (pack.souvenir(name) or {}).get("name_zh", name)
+        entry = dict(scored.get(canonical) or {"name": name, "score": 40,
                                           "known": False, "tier": None,
                                           "partners": [], "reasons": []})
         entry["slot"] = i

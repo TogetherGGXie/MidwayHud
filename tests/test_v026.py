@@ -145,6 +145,7 @@ class TestItemApi(unittest.TestCase):
             self.assertIn("蝴蝶", meta["items"])
         finally:
             server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

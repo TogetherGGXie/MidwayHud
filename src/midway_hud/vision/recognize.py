@@ -286,16 +286,18 @@ class ObservationFilter:
         }
         patch: dict = {}
         for name, value in values.items():
-            if value is None or value == () or value == "unknown":
-                # 未知不投票、不覆盖已提交值（场景 unknown 除外需保持）
-                if name == "scene" and value == "unknown":
-                    self._pending.pop(name, None)
+            if value is None or value == ():
+                self._pending.pop(name, None)
                 continue
             pending_value, count = self._pending.get(name, (None, 0))
             count = count + 1 if pending_value == value else 1
             self._pending[name] = (value, count)
             # 场景 2 帧投票防单帧闪烁（v0.2.9），其余字段 required 帧
             need = min(2, self.required) if name == "scene" else self.required
+            if name == "scene" and value == "unknown":
+                if not self.committed.get("scene"):
+                    continue
+                need = max(3, self.required)
             if count >= need and self.committed.get(name) != value:
                 self.committed[name] = value
                 patch[name] = list(value) if isinstance(value, tuple) else value

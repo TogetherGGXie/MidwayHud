@@ -167,6 +167,17 @@ class StateStore:
                    "teammates", "manual_hero_id", "manual_items", "gold",
                    "hero_level", "locked_route", "opening_souvenir",
                    "owned_augments", "core_augments", "augment_target"}
+        if not isinstance(patch, dict):
+            return
+        int_ranges = {
+            "difficulty": (0, 6), "chapter": (0, 3),
+            "round_no": (0, 10_000), "lives": (-1, 99),
+            "hero_level": (0, 30), "augment_target": (0, 20),
+        }
+        list_fields = {"owned_souvenirs", "souvenir_candidates",
+                       "shop_offers", "teammates", "manual_items",
+                       "owned_augments", "core_augments"}
+        string_fields = {"manual_hero_id", "locked_route", "opening_souvenir"}
         with self._lock:
             for k, v in patch.items():
                 if k not in allowed:
@@ -181,7 +192,28 @@ class StateStore:
                         except (TypeError, ValueError):
                             pass
                     continue
-                setattr(self._state, k, v)
+                if k in int_ranges:
+                    if isinstance(v, bool):
+                        continue
+                    try:
+                        value = int(v)
+                    except (TypeError, ValueError):
+                        continue
+                    low, high = int_ranges[k]
+                    setattr(self._state, k, max(low, min(high, value)))
+                elif k in list_fields:
+                    if not isinstance(v, list):
+                        continue
+                    clean = []
+                    for item in v[:100]:
+                        if k == "souvenir_candidates" and (item is None or (isinstance(item, str) and not item.strip())):
+                            clean.append(None)
+                        elif isinstance(item, str) and item.strip():
+                            clean.append(item.strip())
+                    setattr(self._state, k, clean)
+                elif k in string_fields:
+                    if isinstance(v, str):
+                        setattr(self._state, k, v.strip()[:200])
             self._persist_locked()
 
     def add_owned_souvenir(self, name: str) -> bool:
