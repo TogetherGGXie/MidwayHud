@@ -28,7 +28,7 @@ TOPMOST_FLAGS = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
 
 TOPMOST_INTERVAL_MS = 500
 HOTKEY_POLL_MS = 150
-VK_CONTROL, VK_MENU, VK_H = 0x11, 0x12, 0x48  # Ctrl / Alt / H
+VK_CONTROL, VK_MENU, VK_H, VK_B = 0x11, 0x12, 0x48, 0x42  # Ctrl/Alt/H/B
 
 SCENE_ZH = {"combat": "战斗", "shop": "商店", "souvenir": "选纪念品",
             "augment": "选强化", "unknown": "未知"}
@@ -57,11 +57,11 @@ def assert_topmost(hwnd: int, user32=None) -> bool:
         return False
 
 
-def hotkey_pressed(user32) -> bool:
-    """Ctrl+Alt+H 当前是否按下（GetAsyncKeyState 高位）。"""
+def hotkey_pressed(user32, vk: int = VK_H) -> bool:
+    """Ctrl+Alt+<vk> 当前是否按下（GetAsyncKeyState 高位）。"""
     try:
-        return all(user32.GetAsyncKeyState(vk) & 0x8000
-                   for vk in (VK_CONTROL, VK_MENU, VK_H))
+        return all(user32.GetAsyncKeyState(code) & 0x8000
+                   for code in (VK_CONTROL, VK_MENU, vk))
     except Exception:
         return False
 
@@ -257,7 +257,7 @@ class Overlay:
                              font=("Microsoft YaHei", 10), anchor="nw",
                              justify="left", wraplength=self.WIDTH - 20)
         self.body.pack(fill="both", expand=True, padx=10, pady=6)
-        hint = tk.Label(root, text="拖动标题移动 · Ctrl+Alt+H 隐藏/显示 · 双击关闭",
+        hint = tk.Label(root, text="Ctrl+Alt+B 标记下一件已买 · Ctrl+Alt+H 隐藏/显示 · 拖动标题移动",
                         fg="#b8a888", bg="#171208", font=("Microsoft YaHei", 8))
         hint.pack(fill="x", padx=10, pady=(0, 8))
 
@@ -265,6 +265,7 @@ class Overlay:
         self._hwnd: int | None = None
         self._visible = True
         self._hotkey_was_down = False
+        self._buy_hotkey_was_down = False
         self.capture_excluded = False
         self.title.bind("<ButtonPress-1>", self._start_drag)
         self.title.bind("<B1-Motion>", self._on_drag)
@@ -330,17 +331,32 @@ class Overlay:
             pass
         self.root.after(TOPMOST_INTERVAL_MS, self._topmost_loop)
 
-    # ---- Ctrl+Alt+H 显示/隐藏（轮询边沿触发，无需 RegisterHotKey）----
+    # ---- 快捷键（轮询边沿触发，无需 RegisterHotKey）----
+    # Ctrl+Alt+H 显示/隐藏；Ctrl+Alt+B 标记「下一件」已买，
+    # 局内买完不用切出游戏去仪表盘点选（v0.2.6 点选的局内入口）
     def _hotkey_loop(self) -> None:
         try:
             if os.name == "nt":
-                down = hotkey_pressed(self._user32())
+                user32 = self._user32()
+                down = hotkey_pressed(user32, VK_H)
                 if down and not self._hotkey_was_down:
                     self._toggle_visible()
                 self._hotkey_was_down = down
+                buy_down = hotkey_pressed(user32, VK_B)
+                if buy_down and not self._buy_hotkey_was_down:
+                    if self.app.mark_next_route_item():
+                        self._refresh_now()
+                self._buy_hotkey_was_down = buy_down
         except Exception:
             pass
         self.root.after(HOTKEY_POLL_MS, self._hotkey_loop)
+
+    def _refresh_now(self) -> None:
+        try:
+            self.body.configure(
+                text=overlay_text(self.app.state_payload()))
+        except Exception:
+            pass
 
     def _toggle_visible(self) -> None:
         self._visible = not self._visible

@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .data_pack import DataPack
-from .engine import recommend_all
+from .engine import buy_order, recommend_all
 from .models import StateStore
 from .shuffle import CompanionManager, ManualBoard
 
@@ -105,6 +105,18 @@ class App:
             json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
         return {"ok": True, "file": image_path.name,
                 "path": str(image_path), "samples": self.samples_status()}
+
+    def mark_next_route_item(self) -> str | None:
+        """把购买顺序的「下一件」标记为已拥有，返回装备名。
+
+        供 HUD 快捷键 Ctrl+Alt+B 调用：局内买完不用切出游戏去
+        仪表盘点选。无路线/已买完时返回 None，不改状态。
+        """
+        order = buy_order(self.store.get(), self.pack)
+        next_item = (order or {}).get("next_item")
+        if not next_item:
+            return None
+        return next_item if self.store.add_manual_item(next_item) else None
 
     def state_payload(self) -> dict:
         state = self.store.get()
