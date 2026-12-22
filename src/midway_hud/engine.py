@@ -54,7 +54,7 @@ def route_status(state: RunState, pack: DataPack) -> dict:
 
 
 def chapter_buy_order(route_items: list[str], owned_names,
-                      chapter: int = 0) -> dict:
+                      chapter: int = 0, manual_names=None) -> dict:
     """路线装备按章节拆购买顺序（纯函数）。
 
     6 件拆 2/2/2（第1章前2、第2章中2、第3章后2）；件数不同
@@ -62,6 +62,7 @@ def chapter_buy_order(route_items: list[str], owned_names,
     当前章并标注 chapter_inferred。
     """
     owned = set(owned_names or [])
+    manual = set(manual_names or [])
     items = list(route_items or [])
     per = max(1, -(-len(items) // 3)) if items else 1
     chunks = [items[i * per:(i + 1) * per] for i in range(3)]
@@ -78,6 +79,7 @@ def chapter_buy_order(route_items: list[str], owned_names,
             "chapter": idx,
             "current": idx == current,
             "items": [{"name": name, "owned": name in owned,
+                       "manual": name in manual,
                        "next": name == next_item} for name in chunk],
         })
     return {"chapters": chapters, "current_chapter": current,
@@ -91,7 +93,8 @@ def buy_order(state: RunState, pack: DataPack) -> dict | None:
     if not route:
         return None
     order = chapter_buy_order(route.get("items", []),
-                              owned_item_names(state, pack), state.chapter)
+                              owned_item_names(state, pack), state.chapter,
+                              manual_names=state.manual_items)
     order["route"] = route.get("name", "")
     return order
 
@@ -274,6 +277,7 @@ def recommend_all(state: RunState, pack: DataPack) -> dict:
         "data_patch": pack.patch,
         "data_generated_at": pack.generated_at,
         "owned_items": owned_item_names(state, pack),
+        "manual_items": list(state.manual_items or []),
         "route": route_status(state, pack),
         "buy_order": buy_order(state, pack),
         "owned_augments": list(state.owned_augments or []),

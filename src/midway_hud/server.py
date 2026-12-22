@@ -160,6 +160,7 @@ def make_handler(app: App):
                                 "tier": h.get("tier")}
                                for h in app.pack.data["heroes"]],
                     "souvenirs": [s["name_zh"] for s in app.pack.data["souvenirs"]],
+                    "items": sorted(app.pack.items.keys()),
                     "patch": app.pack.patch,
                 })
             elif self.path == "/health":
@@ -186,6 +187,22 @@ def make_handler(app: App):
                     app.store.remove_owned_augment(name)
                 else:
                     self._json(400, {"error": f"未知强化栏操作: {action}"})
+                    return
+                self._json(200, app.state_payload())
+            elif self.path == "/api/item":
+                # 手动已拥有装备增删（v0.2.6）：装备栏识别未校准，
+                # 章节购买顺序靠仪表盘点选推进
+                action = str(body.get("action", ""))
+                name = str(body.get("name", "")).strip()
+                if not name:
+                    self._json(400, {"error": "装备名不能为空"})
+                    return
+                if action == "add":
+                    app.store.add_manual_item(name)
+                elif action == "remove":
+                    app.store.remove_manual_item(name)
+                else:
+                    self._json(400, {"error": f"未知装备操作: {action}"})
                     return
                 self._json(200, app.state_payload())
             elif self.path == "/api/reset":

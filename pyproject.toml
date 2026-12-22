@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "midway-hud"
-version = "0.2.5"
+version = "0.2.6"
 description = "Dota 2 迷乱奇境实时攻略 HUD：纯屏幕识别、纪念品/装备推荐、神秘洗牌开源工具集成"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -72,6 +72,13 @@
     <button onclick="lockRoute()">锁定路线</button>
     <button onclick="unlockRoute()">解锁</button>
     <div id="buyOrder" style="margin-top:10px"></div>
+    <div class="note">买了路线装就点它标记已拥有（再点取消），
+      清单打勾、「下一件」和推荐随即推进；装备栏识别校准后将自动打勾。</div>
+    <label>手动添加已拥有装备（非路线也可以）</label>
+    <input id="itemInput" list="itemList" placeholder="输入装备名">
+    <datalist id="itemList"></datalist>
+    <button onclick="addItem($('itemInput').value)">加入已拥有</button>
+    <div id="manualItems" style="margin-top:6px"></div>
     <h2 style="margin-top:16px">强化栏（已镶嵌）</h2>
     <div class="note">识别到强化候选后，点候选旁的「加入」确认你选的那张；
       识别不会自动确认。也可以手动添加。</div>
@@ -191,6 +198,16 @@ async function addAugment(name){name=(name||'').trim();if(!name)return;
   await api('/api/augment',{action:'add',name});$('augmentInput').value='';refresh();}
 async function removeAugment(name){
   await api('/api/augment',{action:'remove',name});refresh();}
+async function addItem(name){name=(name||'').trim();if(!name)return;
+  await api('/api/item',{action:'add',name});$('itemInput').value='';refresh();}
+async function removeItem(name){
+  await api('/api/item',{action:'remove',name});refresh();}
+async function toggleItem(name,manual){
+  await api('/api/item',{action:manual?'remove':'add',name});refresh();}
+function itemBtn(i){const n=esc(i.name).replace(/'/g,"\\'");
+  return `<button onclick="toggleItem('${n}',${i.manual?'true':'false'})">`+
+    `${i.owned?'✓':'○'} ${esc(i.name)}${i.next?' ← 下一件':''}`+
+    `${i.manual?'（已买，点取消）':i.owned?'（识别已拥有）':'（点标记已买）'}</button>`;}
 let routeOptionsKey='';
 function renderRoute(s,r){
   const route=r.route||{},order=r.buy_order;
@@ -211,8 +228,13 @@ function renderRoute(s,r){
     `${order.chapter_inferred?' · 当前章为推断':''}）</div>`+
     order.chapters.map(c=>`<div class="rec ${c.current?'pick':''}">`+
       `<span class="name">第${c.chapter}章${c.current?'（当前）':''}</span>`+
-      `<div class="reasons">${c.items.map(i=>
-        `${i.owned?'✓':'○'} ${esc(i.name)}${i.next?' ← 下一件':''}`).join('　')}</div></div>`).join('');
+      `<div>${c.items.map(itemBtn).join('')}</div></div>`).join('');
+  const manual=r.manual_items||s.manual_items||[];
+  $('manualItems').innerHTML=manual.length?
+    '<div class="note">手动已拥有：</div>'+manual.map(n=>
+      `<div class="rec"><span class="name">${esc(n)}</span> `+
+      `<button onclick="removeItem('${esc(n).replace(/'/g,"\\'")}')">移除</button></div>`).join(''):
+    '<div class="note">手动已拥有为空</div>';
   const cands=(s.augment_candidates||[]).filter(Boolean);
   $('augmentCandidates').innerHTML=cands.length?
     '<div class="note">当前强化候选（点加入确认所选）：</div>'+cands.map(n=>
@@ -276,6 +298,7 @@ async function init(){
   $('heroSel').innerHTML='<option value="">（跟随屏幕识别）</option>'+meta.heroes
     .map(h=>`<option value="${h.id}">${h.name_zh} · ${h.tier}</option>`).join('');
   $('souvenirList').innerHTML=meta.souvenirs.map(s=>`<option value="${esc(s)}">`).join('');
+  $('itemList').innerHTML=(meta.items||[]).map(s=>`<option value="${esc(s)}">`).join('');
   refresh();setInterval(refresh,2000);
 }
 init();

@@ -113,6 +113,29 @@ class StateStore:
             self._state.owned_augments.remove(name)
             return True
 
+    def add_manual_item(self, name: str) -> bool:
+        """把装备加入手动已拥有（去重）。返回是否实际新增。
+
+        装备栏识别未校准前，章节购买顺序靠手动点选推进（v0.2.6）；
+        识别 items_internal 与 manual_items 在引擎侧合并判定 owned。
+        """
+        name = (name or "").strip()
+        if not name:
+            return False
+        with self._lock:
+            if name in self._state.manual_items:
+                return False
+            self._state.manual_items.append(name)
+            return True
+
+    def remove_manual_item(self, name: str) -> bool:
+        name = (name or "").strip()
+        with self._lock:
+            if name not in self._state.manual_items:
+                return False
+            self._state.manual_items.remove(name)
+            return True
+
     def reset_run(self) -> None:
         with self._lock:
             keep = {k: getattr(self._state, k)
