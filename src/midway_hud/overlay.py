@@ -123,6 +123,8 @@ def overlay_text(payload: dict) -> str:
         if route.get("opening_souvenir"):
             line += f" · 开局 {route['opening_souvenir']}"
         lines.append(_trunc(line, 52))
+    elif route.get("route_warning"):
+        lines.append(_trunc("⚠ " + route["route_warning"], 52))
     elif route.get("suggested_route"):
         lines.append(_trunc(
             f"建议锁定路线「{route['suggested_route']}」"
@@ -161,11 +163,17 @@ def overlay_text(payload: dict) -> str:
         if unknown_slots:
             lines.append("  未认清卡位: "
                          + "、".join(f"第{i}张" for i in unknown_slots))
+        compare = rec.get("souvenir_compare") or {}
+        if compare.get("coverage_note"):
+            lines.append("  ⚠ " + compare["coverage_note"])
         for s in souvenirs:
             mark = "★ " if s.get("pick") else "  "
             reason = _first_reason(s)
-            lines.append(f"{mark}{s['name']}（{s['score']}）"
-                         + (f" — {reason}" if reason else ""))
+            tier = f"[{s['tier']}]" if s.get("tier") else ""
+            partners = s.get("partners") or []
+            extra = f" 搭档:{'/'.join(partners[:2])}" if partners else ""
+            lines.append(f"{mark}{s['name']}{tier}（{s['score']}）"
+                         + (f" — {reason}" if reason else "") + extra)
     elif scene == "augment":
         lines += ["", "强化候选（Ctrl+Alt+1/2/3 确认对应卡）："]
         candidates = state.get("augment_candidates") or []
@@ -224,7 +232,14 @@ def overlay_text(payload: dict) -> str:
     owned_augments = [a for a in (rec.get("owned_augments")
                                   or state.get("owned_augments") or []) if a]
     if owned_augments:
-        lines.append("强化: " + _trunc(" · ".join(owned_augments), 54))
+        prog = rec.get("augment_progress") or {}
+        core = set(prog.get("core") or [])
+        shown = " · ".join(("★" if a in core else "") + a
+                           for a in owned_augments)
+        suffix = (f"（核心 {prog.get('core_count', 0)}/{prog['target']}）"
+                  if prog.get("target") else
+                  f"（核心 {prog.get('core_count', 0)}）" if core else "")
+        lines.append("强化: " + _trunc(shown + suffix, 58))
     for gap in (rec.get("team_gaps") or [])[:2]:
         lines.append("⚠ " + _trunc(gap, 40))
 
@@ -239,7 +254,8 @@ def overlay_text(payload: dict) -> str:
 class Overlay:
     WIDTH = 400
 
-    def __init__(self, app, opacity: float = 0.92, x: int = 24, y: int = 120):
+    def __init__(self, app, opacity: float = 0.92, x: int = 24, y: int = 120,
+                 on_move=None):
         try:
             import tkinter as tk
         except ImportError as exc:
@@ -273,12 +289,14 @@ class Overlay:
         hint.pack(fill="x", padx=10, pady=(0, 8))
 
         self._drag = (0, 0)
+        self._on_move = on_move
         self._hwnd: int | None = None
         self._visible = True
         self._hotkey_was_down: dict[int, bool] = {}
         self.capture_excluded = False
         self.title.bind("<ButtonPress-1>", self._start_drag)
         self.title.bind("<B1-Motion>", self._on_drag)
+        self.title.bind("<ButtonRelease-1>", self._end_drag)
         root.bind("<Double-Button-1>", lambda _e: root.destroy())
         root.update_idletasks()
         self._apply_window_styles()
@@ -398,6 +416,14 @@ class Overlay:
         y = self.root.winfo_y() + event.y - self._drag[1]
         self.root.geometry(f"+{x}+{y}")
 
+    def _end_drag(self, _event) -> None:
+        # 拖动结束保存 HUD 位置（v0.2.9），下次启动恢复
+        if self._on_move:
+            try:
+                self._on_move(self.root.winfo_x(), self.root.winfo_y())
+            except Exception:
+                pass
+
     def _refresh(self) -> None:
         try:
             text = overlay_text(self.app.state_payload())
@@ -412,7 +438,7 @@ class Overlay:
                     f"+{self.root.winfo_y()}")
         except Exception as exc:  # HUD 不能因刷新失败崩掉
             self.body.configure(text=f"刷新失败: {exc}")
-        self.root.after(1000, self._refresh)
+        self.root.after(500, self._refresh)  # v0.2.9 刷新提速
 
     def run(self) -> None:
         self.root.mainloop()

@@ -294,7 +294,9 @@ class ObservationFilter:
             pending_value, count = self._pending.get(name, (None, 0))
             count = count + 1 if pending_value == value else 1
             self._pending[name] = (value, count)
-            if count >= self.required and self.committed.get(name) != value:
+            # 场景 2 帧投票防单帧闪烁（v0.2.9），其余字段 required 帧
+            need = min(2, self.required) if name == "scene" else self.required
+            if count >= need and self.committed.get(name) != value:
                 self.committed[name] = value
                 patch[name] = list(value) if isinstance(value, tuple) else value
                 if name == "scene":

@@ -37,10 +37,24 @@ def route_status(state: RunState, pack: DataPack) -> dict:
         state.owned_souvenirs[0] if state.owned_souvenirs else "")
     locked = bool(state.locked_route) and route is not None \
         and route.get("name") == state.locked_route
+    popular = (hero or {}).get("popular_souvenirs", [])
     suggested = None
-    if hero and route and not locked and opening \
-            and opening in hero.get("popular_souvenirs", []):
+    reason = ""
+    # 局中换纪念品适配（v0.2.9）：未锁定时，任一已拥有纪念品
+    # （含局中新换的）命中热门即建议锁定，理由注明触发的那件；
+    # 已锁定时若已拥有纪念品里再无热门（开局件被换掉），提示
+    # 可解锁重新评估——只提示，不自动解锁。
+    trigger = next((n for n in state.owned_souvenirs if n in popular),
+                   opening if opening in popular
+                   and not state.owned_souvenirs else "")
+    if hero and route and not locked and trigger:
         suggested = route.get("name", "")
+        reason = (f"已拥有纪念品「{trigger}」是该英雄热门纪念品，"
+                  "建议锁定路线收束推荐")
+    warning = ""
+    if locked and state.owned_souvenirs and not trigger:
+        warning = ("已拥有纪念品中无路线热门件（可能已换掉开局件），"
+                   "可按 Ctrl+Alt+L 解锁重新评估")
     return {
         "locked": locked,
         "locked_route": state.locked_route,
@@ -48,8 +62,9 @@ def route_status(state: RunState, pack: DataPack) -> dict:
         "routes": [r.get("name", "") for r in (hero or {}).get("routes", [])],
         "opening_souvenir": opening,
         "suggested_route": suggested,
-        "suggested_reason": (f"开局纪念品「{opening}」是该英雄热门纪念品，"
-                             "建议锁定路线收束推荐" if suggested else ""),
+        "suggested_reason": reason,
+        "route_warning": warning,
+        "suggested_unlock": bool(warning),
     }
 
 
@@ -174,6 +189,33 @@ def recommend_items(state: RunState, pack: DataPack, limit: int = 6) -> list[dic
     return results[:limit]
 
 
+def souvenir_tier(base_score) -> str:
+    """自有评分分级（v0.2.9）：seed base_score 映射 T0/T1/T2。
+
+    诚实标注：这是自有种子包评分（目前只有 70/55 两档，
+    故暂无 T1），不是社区通关统计分级。
+    """
+    score = base_score or 0
+    return "T0" if score >= 70 else "T1" if score >= 60 else "T2"
+
+
+def souvenir_partners(name: str, pack: DataPack, limit: int = 3) -> list[str]:
+    """最佳搭档提示（规则来源：seed 共现，v0.2.9）。
+
+    规则：某英雄 popular_souvenirs 同时含本件与另一件，则另一件
+    记一次共现；按共现次数排序。无共现返回空，不编造搭档。
+    """
+    counts: dict[str, int] = {}
+    for hero in pack.data["heroes"]:
+        popular = hero.get("popular_souvenirs", [])
+        if name in popular:
+            for other in popular:
+                if other != name:
+                    counts[other] = counts.get(other, 0) + 1
+    return [n for n, _ in sorted(counts.items(),
+                                 key=lambda kv: (-kv[1], kv[0]))[:limit]]
+
+
 def recommend_souvenirs(state: RunState, pack: DataPack,
                         candidates: list[str] | None = None) -> list[dict]:
     hero = pack.hero(state.effective_hero_id)
@@ -190,6 +232,8 @@ def recommend_souvenirs(state: RunState, pack: DataPack,
         entry = pack.souvenir(name)
         if not entry:
             results.append({"name": name, "score": 40, "known": False,
+                            "tier": None, "base_score": None, "tags": [],
+                            "partners": souvenir_partners(name, pack),
                             "reasons": ["数据包未收录，给基线分；以游戏内效果为准"]})
             continue
         score = entry.get("base_score", 55)
@@ -220,7 +264,12 @@ def recommend_souvenirs(state: RunState, pack: DataPack,
             score -= 25
             reasons.append("已拥有同名纪念品，重复收益递减")
         results.append({"name": entry["name_zh"], "score": score,
-                        "known": True, "reasons": reasons or ["通用强度"]})
+                        "known": True,
+                        "tier": souvenir_tier(entry.get("base_score")),
+                        "base_score": entry.get("base_score"),
+                        "tags": entry.get("tags", []),
+                        "partners": souvenir_partners(entry["name_zh"], pack),
+                        "reasons": reasons or ["通用强度"]})
     results.sort(key=lambda r: -r["score"])
     if results:
         results[0]["pick"] = True
@@ -273,6 +322,43 @@ def team_gaps(state: RunState, pack: DataPack) -> list[str]:
     return gaps
 
 
+def souvenir_compare(state: RunState, pack: DataPack) -> dict:
+    """纪念品候选并排对比（v0.2.9）：保留卡位顺序（含未认清
+    占位），每张带分数/自有分级/搭档/理由，附识别覆盖率，
+    避免「★首选其实是唯一认出的」误导。"""
+    candidates = list(state.souvenir_candidates or [])
+    scored = {r["name"]: r for r in recommend_souvenirs(state, pack)}
+    slots = []
+    for i, name in enumerate(candidates, start=1):
+        if not name:
+            slots.append({"slot": i, "name": None, "known": False,
+                          "unrecognized": True})
+            continue
+        entry = dict(scored.get(name) or {"name": name, "score": 40,
+                                          "known": False, "tier": None,
+                                          "partners": [], "reasons": []})
+        entry["slot"] = i
+        entry["unrecognized"] = False
+        slots.append(entry)
+    recognized = sum(1 for n in candidates if n)
+    return {"slots": slots, "recognized": recognized,
+            "total": len(candidates),
+            "coverage_note": (f"{len(candidates)} 张中认出 {recognized} 张，"
+                              "首选仅供参考" if candidates
+                              and recognized < len(candidates) else "")}
+
+
+def augment_progress(state: RunState) -> dict:
+    """强化核心追踪（v0.2.9）：核心手动标记、目标手动设，
+    seed 无强化分级数据，不编造档位。"""
+    owned = [a for a in (state.owned_augments or []) if a]
+    core = [a for a in (state.core_augments or []) if a in owned]
+    target = state.augment_target or 0
+    return {"owned": owned, "core": core, "owned_count": len(owned),
+            "core_count": len(core), "target": target,
+            "remaining": max(0, target - len(core)) if target else None}
+
+
 def recommend_all(state: RunState, pack: DataPack) -> dict:
     hero = pack.hero(state.effective_hero_id)
     return {
@@ -288,6 +374,8 @@ def recommend_all(state: RunState, pack: DataPack) -> dict:
         "owned_augments": list(state.owned_augments or []),
         "items": recommend_items(state, pack),
         "souvenirs": recommend_souvenirs(state, pack),
+        "souvenir_compare": souvenir_compare(state, pack),
+        "augment_progress": augment_progress(state),
         "augments": recommend_augments(state, pack),
         "team_gaps": team_gaps(state, pack),
         "links": {

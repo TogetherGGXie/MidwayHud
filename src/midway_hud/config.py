@@ -52,7 +52,22 @@ class Config:
             data = {}
         if not isinstance(data, dict):
             data = {}
-        known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
+        # 逐字段类型校验（v0.2.9）：手改 config.json 写错类型
+        # （如 port 写成字符串）回退默认，不启动崩
+        defaults = cls()
+        known = {}
+        for k, v in data.items():
+            if k not in cls.__dataclass_fields__:
+                continue
+            cur = getattr(defaults, k)
+            if isinstance(cur, bool) or type(v) is type(cur):
+                known[k] = v
+            elif isinstance(cur, float) and isinstance(v, int) \
+                    and not isinstance(v, bool):
+                known[k] = float(v)
+            elif isinstance(cur, int) and isinstance(v, float) \
+                    and v.is_integer():
+                known[k] = int(v)
         return cls(**known)
 
     def save(self, path: Path | None = None) -> Path:

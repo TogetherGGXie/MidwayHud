@@ -76,8 +76,7 @@ class ScreenCollector:
             "unknowns": obs.unknowns,
             "frames": self.frames,
         }
-        if obs.scene != "unknown":
-            state_patch.setdefault("scene", obs.scene)
+        # scene 只走投票滤波提交（2 帧，v0.2.9），不再单帧直写防闪烁
         self.store.update_screen(state_patch)
         return obs
 

@@ -48,6 +48,7 @@
   <span class="badge" id="heroBadge">未识别英雄</span>
   <span class="badge" id="goldBadge">金币 —</span>
   <span class="badge" id="dataBadge">数据 —</span>
+  <span class="badge" id="versionBadge">版本 —</span>
   <span style="flex:1"></span>
   <a href="https://midwaymadness.org/zh/best-heroes" target="_blank">英雄梯度↗</a>
   <a href="https://midwaymadness.org/zh/run-advisor" target="_blank">局内助手↗</a>
@@ -86,6 +87,10 @@
       或局内按 Ctrl+Alt+1/2/3 确认对应卡；识别不会自动确认。也可以手动添加。</div>
     <div id="augmentCandidates" style="margin-top:6px"></div>
     <div id="ownedAugments" style="margin-top:6px"></div>
+    <div id="augmentProgress" class="note" style="margin-top:6px"></div>
+    <label>核心强化目标数（手动设，0=未设；seed 无强化分级，核心靠手动标记★）</label>
+    <input id="augmentTarget" type="number" min="0" max="20">
+    <button onclick="saveAugmentTarget()">保存目标</button>
     <label>手动添加强化</label>
     <input id="augmentInput" placeholder="输入强化名">
     <button onclick="addAugment($('augmentInput').value)">加入强化栏</button>
@@ -100,7 +105,10 @@
     <label>候选 3</label><input id="cand3" list="souvenirList">
     <datalist id="souvenirList"></datalist>
     <button onclick="submitCandidates()">对比推荐</button>
+    <div id="souvenirCompare" class="note"></div>
     <div id="souvenirs"></div>
+    <div class="note">分级 T0/T1/T2 为自有种子包评分映射（目前仅 70/55 两档），
+      搭档为热门纪念品共现规则，均非社区通关统计。</div>
     <label>已拥有纪念品（逗号分隔）</label>
     <input id="ownedSouvenirs" placeholder="如：训练瞄准镜, 弹鼓">
     <button onclick="submitOwned()">保存已拥有</button>
@@ -137,6 +145,16 @@
     <div id="sampleStatus" class="note" style="margin-top:6px">样本进度读取中…</div>
     <h2 style="margin-top:16px">识别状态</h2>
     <div id="recognition" class="note">等待识别…</div>
+  </section>
+
+  <section>
+    <h2>英雄梯队与路线总览（自有数据）</h2>
+    <div class="note">31 英雄 tier/职能/通用路线/热门纪念品，点英雄设为手动英雄。
+      路线为自有种子包（每英雄 1 条），非社区构筑统计。</div>
+    <div id="heroOverview">读取中…</div>
+    <h2 style="margin-top:16px">诊断</h2>
+    <button onclick="copyDiagnostics()">复制诊断信息（报障用）</button>
+    <div id="diagStatus" class="note"></div>
   </section>
 
   <section>
@@ -245,8 +263,15 @@ function renderRoute(s,r){
       `<span class="note">第${i+1}张未认清</span>`).join(''):
     '<div class="note">当前无强化候选</div>';
   const owned=r.owned_augments||s.owned_augments||[];
+  const prog=r.augment_progress||{},core=new Set(prog.core||[]);
+  $('augmentProgress').textContent=owned.length?
+    `强化 ${prog.owned_count||owned.length} 个 · 核心 ${prog.core_count||0}`+
+    (prog.target?`/${prog.target}（还差 ${prog.remaining}）`:'（未设目标）'):'';
+  if(document.activeElement!==$('augmentTarget')&&prog.target)
+    $('augmentTarget').value=prog.target;
   $('ownedAugments').innerHTML=owned.length?owned.map(n=>
-    `<div class="rec"><span class="name">${esc(n)}</span> `+
+    `<div class="rec"><span class="name">${core.has(n)?'★':''}${esc(n)}</span> `+
+    `<button onclick="toggleCore('${esc(n).replace(/'/g,"\\'")}',${core.has(n)})">${core.has(n)?'取消核心':'标为核心'}</button>`+
     `<button onclick="removeAugment('${esc(n).replace(/'/g,"\\'")}')">移除</button></div>`).join(''):
     '<div class="note">强化栏为空</div>';
 }
@@ -271,6 +296,27 @@ async function saveSample(label){
       setTimeout(()=>renderSamples(d.samples),3000);}
     else{$('sampleStatus').innerHTML='<span class="warn">'+esc(d.error||'保存失败')+'</span>';}
   }finally{clearInterval(timer);window._sampleBusy=false;}}
+async function toggleCore(name,core){
+  await api('/api/augment',{action:core?'uncore':'core',name});refresh();}
+async function saveAugmentTarget(){
+  await api('/api/manual',{augment_target:+$('augmentTarget').value||0});refresh();}
+async function pickHero(id){await api('/api/manual',{manual_hero_id:id});
+  $('heroSel').value=id;refresh();}
+async function copyDiagnostics(){
+  const d=await api('/api/diagnostics');
+  try{await navigator.clipboard.writeText(JSON.stringify(d,null,2));
+    $('diagStatus').textContent='已复制诊断信息';}
+  catch(e){$('diagStatus').textContent=JSON.stringify(d);}}
+function renderHeroOverview(heroes){
+  const order=['S+','S','A','B','C'];
+  $('heroOverview').innerHTML=order.map(tier=>{
+    const list=heroes.filter(h=>h.tier===tier);
+    if(!list.length)return '';
+    return `<div class="rec"><span class="name">${tier}</span>`+list.map(h=>
+      `<div class="reasons"><button onclick="pickHero('${h.id}')">${esc(h.name_zh)}</button>`+
+      ` ${esc((h.roles||[]).join('/'))} · 路线：${esc((h.routes[0]||{}).items?.join(' → ')||'—')}`+
+      `<br>热门纪念品：${esc((h.popular_souvenirs||[]).join('、'))}</div>`).join('')+'</div>';
+  }).join('');}
 async function refresh(){
   const d=await api('/api/state');const s=d.state,r=d.recommendations;
   const scr=d.screen||{},rec=s.recognition||{};
@@ -289,6 +335,13 @@ async function refresh(){
   $('owned').textContent='已拥有：'+(r.owned_items.join('、')||'无');
   $('items').innerHTML=recHtml(r.items,'name');
   $('augments').innerHTML=recHtml(r.augments,'ability');
+  const cmp=r.souvenir_compare||{};
+  $('souvenirCompare').innerHTML=(cmp.slots||[]).length?
+    '并排对比（按卡位）：'+cmp.slots.map(s=>s.unrecognized?
+      `第${s.slot}张 未认清`:
+      `第${s.slot}张 ${s.pick?'★':''}${esc(s.name)}${s.tier?'['+s.tier+']':''}(${s.score})`+
+      ((s.partners||[]).length?' 搭档:'+esc(s.partners.join('/')):'')).join(' ｜ ')+
+    (cmp.coverage_note?`<br><span class="warn">⚠ ${esc(cmp.coverage_note)}</span>`:''):'';
   $('souvenirs').innerHTML=recHtml(r.souvenirs,'name');
   $('gaps').textContent=(r.team_gaps||[]).join('；');
   renderRoute(s,r);
@@ -303,6 +356,14 @@ async function init(){
     .map(h=>`<option value="${h.id}">${h.name_zh} · ${h.tier}</option>`).join('');
   $('souvenirList').innerHTML=meta.souvenirs.map(s=>`<option value="${esc(s)}">`).join('');
   $('itemList').innerHTML=(meta.items||[]).map(s=>`<option value="${esc(s)}">`).join('');
+  renderHeroOverview(meta.heroes||[]);
+  $('versionBadge').textContent='版本 v'+(meta.version||'?');
+  fetch('https://api.github.com/repos/TogetherGGXie/MidwayHud/releases/latest')
+    .then(r=>r.json()).then(d=>{if(d.tag_name&&meta.version&&
+      d.tag_name.replace(/^v/,'')!==meta.version)
+      $('versionBadge').innerHTML='有新版 '+esc(d.tag_name)+
+        ' <a href="'+esc(d.html_url)+'" target="_blank">下载↗</a>';})
+    .catch(()=>{});
   refresh();setInterval(refresh,2000);
 }
 init();

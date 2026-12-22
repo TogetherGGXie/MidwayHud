@@ -33,10 +33,10 @@ class TestStaleCandidatesCleared(unittest.TestCase):
         for _ in range(3):
             patch = filt.apply(obs("shop", shop_items=["蝴蝶", None]))
         self.assertEqual(patch["shop_items"], ["蝴蝶", None])
-        for _ in range(3):
-            patch = filt.apply(obs("combat", hero=SNIPER))
-        self.assertEqual(patch["scene"], "combat")
-        self.assertEqual(patch["shop_items"], [])  # 过期货架清掉
+        patches = [filt.apply(obs("combat", hero=SNIPER)) for _ in range(3)]
+        # 场景 2 帧提交（v0.2.9），过期清理由场景提交触发
+        self.assertEqual(patches[1]["scene"], "combat")
+        self.assertEqual(patches[1]["shop_items"], [])  # 过期货架清掉
         self.assertEqual(filt.committed["shop_items"], ())
         # 回商店同货架能重新提交，不被旧 committed 挡住
         for _ in range(3):

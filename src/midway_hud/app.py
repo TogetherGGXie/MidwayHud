@@ -236,8 +236,12 @@ def main(argv: list[str] | None = None) -> int:
         else:
             try:
                 from .overlay import Overlay
+                def _save_pos(x, y):
+                    cfg.overlay_x, cfg.overlay_y = int(x), int(y)
+                    cfg.save()
                 Overlay(app, cfg.overlay_opacity,
-                        cfg.overlay_x, cfg.overlay_y).run()
+                        cfg.overlay_x, cfg.overlay_y,
+                        on_move=_save_pos).run()
             except Exception as exc:  # 无显示环境等：降级为仅仪表盘
                 print(f"[MidwayHud] 悬浮窗不可用（{exc}），仅运行仪表盘 {url}")
                 thread.join()

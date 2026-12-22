@@ -44,6 +44,10 @@ class RunState:
     opening_souvenir: str = ""
     # 强化栏（v0.2.5）：已镶嵌强化名，手动确认加入（识别不自动确认）
     owned_augments: list = field(default_factory=list)
+    # 强化核心追踪（v0.2.9）：seed 无强化分级数据，核心由用户手动
+    # 标记、目标数手动设，不编造档位
+    core_augments: list = field(default_factory=list)
+    augment_target: int = 0      # 核心目标数，0=未设
     teammates: list = field(default_factory=list)
     manual_hero_id: str = ""     # 手动选英雄，优先于识别结果
     manual_items: list = field(default_factory=list)     # 中文名
@@ -62,7 +66,8 @@ class RunState:
 
 # 手动登记字段落盘（v0.2.8）：exe 误关/崩溃后重启恢复整局登记。
 # 金币不落盘（识别值瞬时、手动值也很快过期，恢复了反而误导）。
-PERSIST_FIELDS = ("manual_items", "owned_augments", "owned_souvenirs",
+PERSIST_FIELDS = ("manual_items", "owned_augments", "core_augments",
+                  "augment_target", "owned_souvenirs",
                   "locked_route", "opening_souvenir", "manual_hero_id",
                   "difficulty", "chapter", "round_no", "lives",
                   "hero_level", "teammates")
@@ -161,7 +166,7 @@ class StateStore:
                    "owned_souvenirs", "souvenir_candidates", "shop_offers",
                    "teammates", "manual_hero_id", "manual_items", "gold",
                    "hero_level", "locked_route", "opening_souvenir",
-                   "owned_augments"}
+                   "owned_augments", "core_augments", "augment_target"}
         with self._lock:
             for k, v in patch.items():
                 if k not in allowed:
@@ -212,6 +217,28 @@ class StateStore:
             if name not in self._state.owned_augments:
                 return False
             self._state.owned_augments.remove(name)
+            if name in self._state.core_augments:
+                self._state.core_augments.remove(name)
+            self._persist_locked()
+            return True
+
+    def set_core_augment(self, name: str, core: bool) -> bool:
+        """手动标记/取消核心强化（v0.2.9）。标记时不在强化栏的
+        先加入强化栏；取消只移出核心名单。"""
+        name = (name or "").strip()
+        if not name:
+            return False
+        with self._lock:
+            if core:
+                if name not in self._state.owned_augments:
+                    self._state.owned_augments.append(name)
+                if name in self._state.core_augments:
+                    return False
+                self._state.core_augments.append(name)
+            else:
+                if name not in self._state.core_augments:
+                    return False
+                self._state.core_augments.remove(name)
             self._persist_locked()
             return True
 

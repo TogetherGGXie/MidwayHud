@@ -14,6 +14,7 @@ from pathlib import Path
 from .data_pack import DataPack
 from .engine import buy_order, recommend_all, route_status
 from .models import StateStore
+from . import __version__
 from .shuffle import CompanionManager, ManualBoard
 
 INDEX_HTML = Path(__file__).parent / "web" / "index.html"
@@ -145,6 +146,10 @@ class App:
     def accept_route_suggestion(self) -> str | None:
         """接受路线锁定建议（Ctrl+Alt+L，v0.2.8）。无建议不改状态。"""
         status = route_status(self.store.get(), self.pack)
+        if status.get("suggested_unlock"):
+            # 换纪念品后路线失效提示时，Ctrl+Alt+L 改为解锁（v0.2.9）
+            self.store.update_manual({"locked_route": ""})
+            return ""
         suggested = status.get("suggested_route")
         if not suggested:
             return None
@@ -212,12 +217,30 @@ def make_handler(app: App):
                 self._json(200, app.state_payload())
             elif self.path == "/api/meta":
                 self._json(200, {
+                    "version": __version__,
                     "heroes": [{"id": h["id"], "name_zh": h["name_zh"],
-                                "tier": h.get("tier")}
+                                "name_en": h.get("name_en", ""),
+                                "tier": h.get("tier"),
+                                "roles": h.get("roles", []),
+                                "routes": h.get("routes", []),
+                                "popular_souvenirs":
+                                    h.get("popular_souvenirs", [])}
                                for h in app.pack.data["heroes"]],
                     "souvenirs": [s["name_zh"] for s in app.pack.data["souvenirs"]],
                     "items": sorted(app.pack.items.keys()),
                     "patch": app.pack.patch,
+                })
+            elif self.path == "/api/diagnostics":
+                # 诊断导出（v0.2.9）：报障时一键复制，不含样本图/隐私
+                payload = app.state_payload()
+                self._json(200, {
+                    "version": __version__, "patch": app.pack.patch,
+                    "data_generated_at": app.pack.generated_at,
+                    "screen": payload["screen"],
+                    "scene": payload["state"].get("scene"),
+                    "recognition": payload["state"].get("recognition"),
+                    "samples": payload["samples"],
+                    "shuffle_installed": payload["shuffle"].get("installed"),
                 })
             elif self.path == "/health":
                 self._json(200, {"ok": True})
@@ -241,6 +264,10 @@ def make_handler(app: App):
                     app.store.add_owned_augment(name)
                 elif action == "remove":
                     app.store.remove_owned_augment(name)
+                elif action == "core":
+                    app.store.set_core_augment(name, True)
+                elif action == "uncore":
+                    app.store.set_core_augment(name, False)
                 else:
                     self._json(400, {"error": f"未知强化栏操作: {action}"})
                     return

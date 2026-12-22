@@ -193,9 +193,9 @@ class TestTemporalAndCollector(unittest.TestCase):
         filt = ObservationFilter(required=3)
         obs = self.recognizer.recognize(self.frame)
         self.assertEqual(filt.apply(obs), {})
-        self.assertEqual(filt.apply(obs), {})
+        # 场景 2 帧投票先提交（v0.2.9 防闪烁），其余字段仍 3 帧
+        self.assertEqual(filt.apply(obs), {"scene": "souvenir"})
         patch = filt.apply(obs)
-        self.assertEqual(patch["scene"], "souvenir")
         self.assertEqual(patch["hero"], "npc_dota_hero_sniper")
         self.assertEqual(patch["gold"], 5300)
         # 单帧异值不覆盖已提交
