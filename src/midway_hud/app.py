@@ -72,14 +72,17 @@ def existing_instance(port: int) -> bool:
         return False
 
 
-def build_recognizer(cfg: Config, templates_dir: str = "") -> Recognizer:
+def build_recognizer(cfg: Config, templates_dir: str = "",
+                     pack: DataPack | None = None) -> Recognizer:
     root = Path(templates_dir) if templates_dir else cfg.resolve_templates_dir()
-    library = TemplateLibrary(threshold=cfg.match_threshold)
+    library = TemplateLibrary(
+        threshold=cfg.match_threshold,
+        item_names=pack.item_by_internal if pack else None)
     extracted = config_dir() / "templates_extract"
     if extracted.is_dir() and extracted.resolve() != root.resolve():
         library.load(extracted)
     library.load(root)  # 实机校准图优先于离线素材
-    return Recognizer(library, build_layout(cfg.roi_overrides))
+    return Recognizer(library, build_layout(cfg.roi_overrides), pack)
 
 
 def _parse_roi(text: str, frame) -> tuple[int, int, int, int]:
@@ -138,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     port = args.port or cfg.port
     try:
         pack = build_pack(cfg, args.data)
-        recognizer = build_recognizer(cfg, args.templates)
+        recognizer = build_recognizer(cfg, args.templates, pack)
     except (DataPackError, OSError, ValueError) as exc:
         print(f"[MidwayHud] 初始化失败: {exc}", file=sys.stderr)
         return 2
@@ -253,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     def _reload_extracted_templates(templates_dir: Path) -> None:
         if templates_dir.is_dir():
             # 在后台构建完整模板库，采集线程始终读取同一版本的一帧。
-            updated = build_recognizer(cfg, args.templates)
+            updated = build_recognizer(cfg, args.templates, app.pack)
             if app.collector:
                 app.collector.recognizer = updated
                 app.collector.reset_filter()

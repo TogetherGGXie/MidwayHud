@@ -134,7 +134,9 @@ class SteamManualPathTests(unittest.TestCase):
         (steam / "steamapps").mkdir(parents=True)
         (steam / "steamapps" / "libraryfolders.vdf").write_text(
             '"libraryfolders" { "0" { "path" "%s" } "1" '
-            '{ "path" "%s" } }' % (steam, library), encoding="utf-8")
+            '{ "path" "%s" } }' % (
+                str(steam).replace("\\", "\\\\"),
+                str(library).replace("\\", "\\\\")), encoding="utf-8")
         return steam, dota
 
     def test_quoted_steam_root_enumerates_libraries(self):
@@ -204,6 +206,15 @@ class TemplateHotLoadTests(unittest.TestCase):
         self.assertTrue(result.known)
         self.assertIn(result.name, ("item_a", "item_b"))
         self.assertGreaterEqual(result.margin, library.min_margin)
+
+    def test_catalog_mapping_keeps_different_names_unknown(self):
+        library = TemplateLibrary(item_names={"item_a": "甲", "item_b": "乙"})
+        icon = pattern("catalog-ambiguous")
+        library.add("items", "item_a", icon)
+        library.add("items", "item_b", icon)
+        result = library.match("items", icon)
+        self.assertIsNone(result.name)
+        self.assertEqual(set(result.tied), {"item_a", "item_b"})
 
 
 # ------------------------------------------------- (5) 强化内部名键控

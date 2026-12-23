@@ -93,8 +93,8 @@ class TestApiValidation(unittest.TestCase):
 
 
 class TestAutoExtractBackoff(unittest.TestCase):
-    def test_default_off_and_backoff(self):
-        self.assertFalse(Config().auto_extract)
+    def test_default_on_and_backoff(self):
+        self.assertTrue(Config().auto_extract)
         with tempfile.TemporaryDirectory() as tmp:
             app = App(DataPack(load_seed()), config_dir_path=Path(tmp))
             self.assertFalse(app.auto_extract_backoff())

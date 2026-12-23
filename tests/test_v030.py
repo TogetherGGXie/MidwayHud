@@ -9,6 +9,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from midway_hud.data_pack import DataPack, load_seed, merge_catalog
 from midway_hud.extract.catalog import run_extraction
@@ -292,7 +293,11 @@ class SteamTests(unittest.TestCase):
             found, _ = find_dota_install(str(dota / "game"))
             self.assertEqual(found, dota)
             self.assertEqual(normalize_dota_path(str(library)), dota)
-            missing, tried = find_dota_install(str(root / "nowhere"))
+            with mock.patch("midway_hud.extract.steam._registry_steam_paths",
+                            return_value=[]), \
+                    mock.patch("midway_hud.extract.steam._common_steam_paths",
+                               return_value=[]):
+                missing, tried = find_dota_install(str(root / "nowhere"))
             self.assertIsNone(missing)
             self.assertTrue(tried)
 

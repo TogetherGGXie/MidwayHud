@@ -48,6 +48,7 @@ class MatchResult:
     margin: float             # 最佳与次佳之差
     second_name: str | None = None
     blank: bool = False       # 区域近乎纯色，视为空槽
+    tied: tuple[str, ...] = () # 完全相同且无法区分的候选
 
     @property
     def known(self) -> bool:
@@ -89,7 +90,9 @@ def is_blank(frame: Frame, std_threshold: float = 6.0) -> bool:
 
 class TemplateLibrary:
     def __init__(self, root: str | Path | None = None,
-                 threshold: float = 0.75, min_margin: float = 0.03):
+                 threshold: float = 0.75, min_margin: float = 0.03,
+                 item_names: dict[str, str] | None = None):
+        self.item_names = item_names or {}
         self.root = Path(root) if root else None
         self.threshold = threshold
         self.min_margin = min_margin
@@ -204,8 +207,6 @@ class TemplateLibrary:
                 if category not in self._matrices:
                     self._matrices[category] = (tuple(pool), np.array(list(pool.values())))
                 names, matrix = self._matrices[category]
-            else:
-                entries = tuple(pool.items())
         vector = normalize_icon(roi_frame)
         if vector is None:
             return MatchResult(None, 0.0, 0.0, blank=True)
@@ -218,17 +219,28 @@ class TemplateLibrary:
             scored = [(sum(map(mul, vector, tmpl)), name)
                       for name, tmpl in pool.items()]
         best_score, best_name = max(scored)
-        # 与最佳向量完全相同的重名模板不算竞争者，否则 margin
-        # 恒为 0、永远判未知；次佳取向量不同的最高分。
-        second_score, second_name = 0.0, None
-        for score, name in scored:
-            if name == best_name or pool[name] == pool[best_name]:
-                continue
-            if second_name is None or (score, name) > (second_score,
-                                                       second_name):
-                second_score, second_name = score, name
+        # 同一显示名的内部别名共享图标时不制造歧义。不同显示名
+        # 共用图标时保留 unknown，避免按字典序猜错物品。
+        labels = self.item_names if category == "items" else {}
+        best_label = labels.get(best_name, best_name)
+        def same_candidate(name: str) -> bool:
+            if labels:
+                return labels.get(name, name) == best_label
+            return pool[name] == pool[best_name]
+        second_score, second_name = max(
+            ((score, name) for score, name in scored
+             if not same_candidate(name)), default=(0.0, None))
         confidence = max(0.0, min(1.0, best_score))
         margin = best_score - second_score
+        if (second_name and confidence >= self.threshold
+                and margin <= 1e-12):
+            tied = tuple(name for score, name in scored
+                         if best_score - score <= 1e-12)
+            if (all(pool[name] == pool[best_name] for name in tied)
+                    and all(best_score - score >= self.min_margin
+                            for score, name in scored if name not in tied)):
+                return MatchResult(None, confidence, 0.0, second_name,
+                                   tied=tied)
         if confidence < self.threshold or margin < self.min_margin:
             return MatchResult(None, confidence, margin, second_name)
         return MatchResult(best_name, confidence, margin, second_name)

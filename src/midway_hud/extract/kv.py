@@ -35,13 +35,19 @@ _TOKEN_RE = re.compile(r"""
 def _unescape(text: str) -> str:
     if "\\" not in text:
         return text
+    # Steam libraryfolders.vdf stores Windows paths. Keep separators in
+    # drive-qualified paths even when a fixture or pasted path uses one
+    # backslash instead of the escaped form written by Steam.
+    if re.match(r"^[A-Za-z]:\\", text):
+        return text.replace("\\\\", "\\")
     out = []
     i = 0
     while i < len(text):
         ch = text[i]
         if ch == "\\" and i + 1 < len(text):
             nxt = text[i + 1]
-            out.append({"n": "\n", "t": "\t", "r": "\r"}.get(nxt, nxt))
+            out.append({"n": "\n", "t": "\t", "r": "\r", "\\": "\\"}
+                       .get(nxt, "\\" + nxt))
             i += 2
         else:
             out.append(ch)

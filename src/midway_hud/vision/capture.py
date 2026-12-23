@@ -127,25 +127,34 @@ def find_dota_window() -> int:
             return False
         try:
             kernel32 = ctypes.windll.kernel32
-            psapi = ctypes.windll.psapi
-            access = 0x1000 | 0x0400  # QUERY_LIMITED_INFORMATION | VM_READ
+            # QueryFullProcessImageNameW only needs limited query access.
+            # GetModuleBaseNameW also needs VM_READ and fails for ordinary
+            # Dota processes without elevation.
+            access = 0x1000  # PROCESS_QUERY_LIMITED_INFORMATION
             kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
             kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.QueryFullProcessImageNameW.argtypes = [
+                wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                ctypes.POINTER(wintypes.DWORD)]
+            kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
             handle = kernel32.OpenProcess(access, False, pid.value)
             if not handle:
                 return False
             try:
-                buf = ctypes.create_unicode_buffer(260)
-                psapi.GetModuleBaseNameW.argtypes = [wintypes.HANDLE, wintypes.HANDLE,
-                                                     wintypes.LPWSTR, wintypes.DWORD]
-                psapi.GetModuleBaseNameW.restype = wintypes.DWORD
-                name = psapi.GetModuleBaseNameW(handle, None, buf, len(buf))
-                return bool(name) and buf.value.lower() == "dota2.exe"
+                buf = ctypes.create_unicode_buffer(32768)
+                size = wintypes.DWORD(len(buf))
+                if not kernel32.QueryFullProcessImageNameW(
+                        handle, 0, buf, ctypes.byref(size)):
+                    return False
+                executable = buf.value.replace("/", "\\").rsplit("\\", 1)[-1]
+                return executable.lower() == "dota2.exe"
             finally:
                 kernel32.CloseHandle(handle)
         except Exception:
-            # 受权限/精简系统影响无法查进程名时，标题白名单仍是安全兜底。
-            return True
+            # 无法确认进程身份时拒绝采集，避免把其他窗口当成游戏。
+            return False
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def callback(hwnd, _lparam):

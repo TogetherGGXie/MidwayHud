@@ -69,13 +69,22 @@ class Observation:
 
 class Recognizer:
     def __init__(self, library: TemplateLibrary,
-                 layout: dict[str, ROI] | None = None):
+                 layout: dict[str, ROI] | None = None, pack=None):
+        self.pack = pack
+        self._shop_probe = 0
+        self._last_shop = False
         self.library = library
         self.layout = layout or build_layout()
 
     def _match_one(self, frame: Frame, slot: str, category: str,
                    obs: Observation, label: str) -> MatchResult:
         result = self.library.match(category, self.layout[slot].crop(frame))
+        if result.tied and slot in SHOP_SLOTS[:3] and self.pack and obs.hero:
+            hero = self.pack.hero(obs.hero) or {}
+            allowed = set(hero.get("pool_items", ()))
+            viable = [name for name in result.tied if name in allowed]
+            if len(viable) == 1:
+                result.name = viable[0]
         obs.confidences[slot] = result.confidence
         if not result.known and not result.blank:
             obs.unknowns.append(f"{label}:{slot}")
@@ -95,28 +104,22 @@ class Recognizer:
 
     def _match_shop(self, frame: Frame, obs: Observation,
                     full: bool) -> list[MatchResult]:
-        """商店槽门控：full 时 15 槽全量；否则探针 3 个目标槽，
-        命中 >=2（内容判定门槛）再补齐其余槽取完整货架。"""
-        if full:
-            obs.confidences["matched_shop"] = len(SHOP_SLOTS)
-            return self._match_slots(frame, SHOP_SLOTS, "items",
-                                     obs, "shop")
-        results = self._skipped(len(SHOP_SLOTS))
-        known = matched = 0
-        for i, slot in enumerate(SHOP_SLOTS[:3]):
-            if i == 2 and known == 0:
-                break  # 目标槽最多命中 1，达不到内容判定门槛 2
-            results[i] = self._match_one(frame, slot, "items", obs, "shop")
-            matched += 1
-            known += 1 if results[i].known else 0
-            if known >= 2:
-                for j in range(i + 1, len(SHOP_SLOTS)):
-                    results[j] = self._match_one(
-                        frame, SHOP_SLOTS[j], "items", obs, "shop")
-                    matched += 1
+        """面板/锚点、上一帧商店、前两槽任一命中时全量匹配。
+        其余帧每四帧复查整架，覆盖仅组件命中的情况。
+        """
+        self._shop_probe += 1
+        full = full or self._last_shop or self._shop_probe >= 4
+        results = []
+        for slot in SHOP_SLOTS:
+            result = self._match_one(frame, slot, "items", obs, "shop")
+            results.append(result)
+            full = full or result.known
+            if len(results) == 2 and not full:
                 break
-        obs.confidences["matched_shop"] = matched
-        return results
+        if full:
+            self._shop_probe = 0
+        obs.confidences["matched_shop"] = len(results)
+        return results + self._skipped(len(SHOP_SLOTS) - len(results))
 
     def _match_souvenir(self, frame: Frame, obs: Observation,
                         full: bool) -> list[MatchResult]:
@@ -281,7 +284,8 @@ class Recognizer:
             obs.scene_confidence = best_score
         obs.confidences["scene"] = obs.scene_confidence
 
-        if obs.scene == "shop":
+        self._last_shop = obs.scene == "shop"
+        if self._last_shop:
             obs.shop_items = [r.name for r in shop_results if not r.blank]
         elif obs.scene == "souvenir":
             obs.souvenir_candidates = [r.name for r in souvenir_results]
