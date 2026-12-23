@@ -71,7 +71,7 @@ class App:
                  collector=None, samples_dir: Path | None = None,
                  persist_path: Path | None = None,
                  config_dir_path: Path | None = None,
-                 dota_path: str = "") -> None:
+                 dota_path: str = "", adapt_routes: bool = True) -> None:
         self.pack = pack
         self.base_pack = None
         self.store = StateStore(persist_path=persist_path)
@@ -83,6 +83,7 @@ class App:
         # （热加载模板进识别器）。
         self.config_dir_path = config_dir_path
         self.dota_path = dota_path
+        self.adapt_routes = adapt_routes
         self.on_extracted = None  # callable(templates_dir: Path)
         self._extract_lock = threading.Lock()
         self.extract_state: dict = {"running": False, "stage": "",
@@ -117,7 +118,8 @@ class App:
                                progress=progress)
         catalog = load_catalog(self.config_dir_path / "catalog.json")
         if catalog is not None:
-            self.pack = DataPack(merge_catalog(self.base_pack or load_seed(), catalog))
+            self.pack = DataPack(merge_catalog(self.base_pack or load_seed(), catalog,
+                                               adapt_routes=self.adapt_routes))
             if self.collector is not None:
                 self.collector.pack = self.pack
         if self.on_extracted is not None:
@@ -133,6 +135,45 @@ class App:
             catalog=catalog_status(self.config_dir_path), error="")
         return stats
 
+    # 自动提取失败退避：记录失败时间，24h 内不自动重试
+    # （手动点提取不受影响）
+    def _extract_failure_file(self):
+        return (self.config_dir_path / "extract_failure.json"
+                if self.config_dir_path else None)
+
+    def _record_extract_failure(self) -> None:
+        import json as _json
+        import time as _time
+        path = self._extract_failure_file()
+        if path is None:
+            return
+        try:
+            path.write_text(_json.dumps({"failed_at": _time.time()}),
+                            encoding="utf-8")
+        except OSError:
+            pass
+
+    def _clear_extract_failure(self) -> None:
+        path = self._extract_failure_file()
+        if path is not None:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def auto_extract_backoff(self, now: float | None = None) -> bool:
+        import json as _json
+        import time as _time
+        path = self._extract_failure_file()
+        if path is None or not path.is_file():
+            return False
+        try:
+            failed_at = float(_json.loads(
+                path.read_text(encoding="utf-8"))["failed_at"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        return (now or _time.time()) - failed_at < 24 * 3600
+
     def start_extract(self, dota_path: str = "") -> dict:
         with self._extract_lock:
             if self.extract_state["running"]:
@@ -142,9 +183,11 @@ class App:
         def worker():
             try:
                 self.run_extract_now(dota_path)
+                self._clear_extract_failure()
                 self.extract_state.update(stage="done",
                                           message="提取完成，数据与模板已热加载")
             except Exception as exc:  # 提取失败不拖垮服务，回退 seed
+                self._record_extract_failure()
                 self.extract_state.update(stage="error", error=str(exc),
                                           message="提取失败，继续用现有数据")
             finally:

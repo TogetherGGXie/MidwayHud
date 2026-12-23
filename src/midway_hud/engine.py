@@ -254,9 +254,13 @@ def recommend_souvenirs(state: RunState, pack: DataPack,
             continue
         score = entry.get("base_score", 55)
         reasons = []
+        # heroes=seed 人工亲和/专属(+30)；pool_heroes=提取池内可出(+10)
         if hero and hero["id"] in entry.get("heroes", []):
             score += 30
             reasons.append(f"{hero['name_zh']} 热门/专属纪念品")
+        elif hero and hero["id"] in entry.get("pool_heroes", []):
+            score += 10
+            reasons.append(f"在{hero['name_zh']}纪念品池内")
         if hero and entry["name_zh"] in hero.get("popular_souvenirs", []):
             score += 10
             reasons.append("英雄路线热门选择")

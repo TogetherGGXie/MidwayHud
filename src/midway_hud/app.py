@@ -54,7 +54,8 @@ def build_pack(cfg: Config, data_file: str = "") -> DataPack:
     catalog = load_catalog(config_dir() / "catalog.json")
     if catalog is not None:
         try:
-            return DataPack(merge_catalog(seed, catalog))
+            return DataPack(merge_catalog(seed, catalog,
+                                         adapt_routes=cfg.adapt_routes))
         except Exception as exc:
             print(f"[MidwayHud] 本地提取目录合并失败，改用内置数据包: {exc}")
     return DataPack(seed)
@@ -149,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
         from .extract import ExtractError
         extract_app = App(pack, cfg.shuffle_exe,
                           config_dir_path=config_dir(),
-                          dota_path=args.dota_path or cfg.dota_path)
+                          dota_path=args.dota_path or cfg.dota_path,
+                          adapt_routes=cfg.adapt_routes)
         try:
             stats = extract_app.run_extract_now()
         except ExtractError as exc:
@@ -242,7 +244,8 @@ def main(argv: list[str] | None = None) -> int:
               persist_path=None if args.demo
               else config_dir() / "run_state.json",
               config_dir_path=config_dir(),
-              dota_path=args.dota_path or cfg.dota_path)
+              dota_path=args.dota_path or cfg.dota_path,
+              adapt_routes=cfg.adapt_routes)
 
     if args.data or cfg.data_feed_url:
         app.base_pack = pack.data
@@ -300,6 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[MidwayHud] 仪表盘 {url} · Ctrl+C 退出")
     catalog = app.extract_state["catalog"]
     if (collector and cfg.auto_extract and not args.no_auto_extract
+            and not app.auto_extract_backoff()
             and not (args.data or cfg.data_feed_url or args.templates or cfg.templates_dir)
             and (catalog.get("extract_revision", 0) < 2 or not any(library.counts().values()))):
         print("[MidwayHud] 首次生成本机数据和图标模板，进度见仪表盘")

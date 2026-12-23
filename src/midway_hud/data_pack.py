@@ -51,7 +51,8 @@ def load_feed(url: str, timeout: float = 10.0) -> dict:
         return validate(json.loads(response.read().decode("utf-8")))
 
 
-def merge_catalog(data: dict, catalog: dict) -> dict:
+def merge_catalog(data: dict, catalog: dict,
+                  adapt_routes: bool = True) -> dict:
     """把本地提取目录合并进 seed（v0.3.0）。
 
     策略：seed 保留路线/评分/梯队（自有判断），提取目录补全
@@ -168,6 +169,7 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
             "name_zh": display_zh,
             "name_en": record.get("name_en") or display_zh,
             "internal": internal,
+            # heroes=seed 人工亲和/专属；pool_heroes=提取的英雄池内可出
             "heroes": [], "pool_heroes": record.get("heroes", []),
             "tags": [], "base_score": 55, "source": "catalog",
         }
@@ -180,12 +182,13 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
                 for name in hero.get("popular_souvenirs", [])]
 
     # ---- 强化（名称映射用，不编造分级）
+    # 以内部名为键：中文名可能重名，用显示名作键会互相覆盖丢条目
     augments = {}
     for internal, record in cat_augments.items():
-        display = record.get("name_zh") or record.get("name_en") or internal
-        augments[display] = {"internal": internal,
-                             "name_en": record.get("name_en", ""),
-                             "kind": record.get("kind", "affix")}
+        augments[internal] = {"internal": internal,
+                              "name_zh": record.get("name_zh", ""),
+                              "name_en": record.get("name_en", ""),
+                              "kind": record.get("kind", "affix")}
     merged["augments"] = augments
 
     # ---- 英雄池
@@ -194,7 +197,7 @@ def merge_catalog(data: dict, catalog: dict) -> dict:
         if record:
             hero["pool_items"] = record.get("pool_items", [])
             hero["pool_souvenirs"] = record.get("pool_souvenirs", [])
-            if catalog.get("extract_revision", 0) >= 2:
+            if adapt_routes and catalog.get("extract_revision", 0) >= 2:
                 _adapt_routes(hero, merged["items"])
             if not hero.get("name_en") and record.get("name_en"):
                 hero["name_en"] = record["name_en"]
@@ -252,9 +255,14 @@ class DataPack:
         self.souvenir_by_internal = {
             s["internal"]: s for s in data["souvenirs"] if s.get("internal")}
         self.augments = data.get("augments", {}) or {}
-        self.augment_by_internal = {
-            meta["internal"]: name
-            for name, meta in self.augments.items() if meta.get("internal")}
+        # 键为内部名（v0.3.1 起）；兼容旧格式（键为中文显示名）
+        self.augment_by_internal = {}
+        for key, meta in self.augments.items():
+            internal = meta.get("internal") or key
+            display = meta.get("name_zh") \
+                or (key if key != internal else "") \
+                or meta.get("name_en") or internal
+            self.augment_by_internal[internal] = display
 
     @property
     def patch(self) -> str:

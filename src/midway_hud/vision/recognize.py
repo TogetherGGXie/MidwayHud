@@ -3,6 +3,20 @@
 场景互斥判定顺序：锚点模板（若有）+ 内容匹配计数 + 面板特征
 启发式综合打分，取最高分；都不达标标 unknown，不猜。底部 HUD
 （英雄/装备栏/金币）在多数场景常驻，始终识别。
+
+性能门控（提取后模板池 items~415/augments~854，全槽匹配
+4K 约 722ms/帧）：先算廉价面板颜色特征与锚点分，再决定
+匹配哪些槽，阈值与打分不变——
+- 强化：无绿卡选择面板且强化锚点分 <0.5 时，强化内容对
+  场景分与候选都无贡献（打分公式要求 choice），整类跳过，
+  结果与全量匹配逐项一致；
+- 纪念品：无绿卡/锚点时顺序探针 3 槽，命中数已不可能
+  达到内容判定门槛 2 才停，结果与全量匹配一致；
+- 商店：面板特征进入模糊带（darkpurple>0.52，非商店样本
+  上限）或商店锚点分 >=0.5 时全量 15 槽；否则只探针
+  3 个目标槽，命中 >=2 再补齐组件槽。唯一取舍：面板特征
+  明确缺席、目标槽命中 <2、仅靠组件槽命中 >=2 才能判
+  商店的帧不再判商店（面板/锚点/目标任一证据在场仍判）。
 """
 from __future__ import annotations
 
@@ -16,6 +30,11 @@ from .templates import MatchResult, TemplateLibrary, is_blank
 
 SCENES = ("combat", "shop", "souvenir", "augment", "unknown")
 GOLD_CELLS = 6  # 金币区按 6 位等分逐位识别（待实机校准）
+# 商店面板 darkpurple 占比：商店样本 0.73、其余样本 <=0.52，
+# 场景打分门槛 0.60。高于 0.52 即进入模糊带，全量匹配商店
+# 槽保内容判定；低于等于 0.52 只探针目标槽（见模块 docstring）。
+SHOP_PANEL_AMBIGUOUS = 0.52
+ANCHOR_WIN = 0.5  # 锚点分达到场景胜出最低分才需该场景候选
 
 
 @dataclass
@@ -54,17 +73,81 @@ class Recognizer:
         self.library = library
         self.layout = layout or build_layout()
 
+    def _match_one(self, frame: Frame, slot: str, category: str,
+                   obs: Observation, label: str) -> MatchResult:
+        result = self.library.match(category, self.layout[slot].crop(frame))
+        obs.confidences[slot] = result.confidence
+        if not result.known and not result.blank:
+            obs.unknowns.append(f"{label}:{slot}")
+        return result
+
     def _match_slots(self, frame: Frame, slots: list[str], category: str,
                      obs: Observation, label: str) -> list[MatchResult]:
-        results = []
-        for slot in slots:
-            roi = self.layout[slot]
-            result = self.library.match(category, roi.crop(frame))
-            results.append(result)
-            obs.confidences[slot] = result.confidence
-            if not result.known and not result.blank:
-                obs.unknowns.append(f"{label}:{slot}")
+        return [self._match_one(frame, slot, category, obs, label)
+                for slot in slots]
+
+    @staticmethod
+    def _skipped(count: int) -> list[MatchResult]:
+        """门控跳过的槽位占位：blank 使其不进候选/未知项，
+        与「该槽为空」在下游处理一致；置信度不写入（未匹配）。"""
+        return [MatchResult(None, 0.0, 0.0, blank=True)
+                for _ in range(count)]
+
+    def _match_shop(self, frame: Frame, obs: Observation,
+                    full: bool) -> list[MatchResult]:
+        """商店槽门控：full 时 15 槽全量；否则探针 3 个目标槽，
+        命中 >=2（内容判定门槛）再补齐其余槽取完整货架。"""
+        if full:
+            obs.confidences["matched_shop"] = len(SHOP_SLOTS)
+            return self._match_slots(frame, SHOP_SLOTS, "items",
+                                     obs, "shop")
+        results = self._skipped(len(SHOP_SLOTS))
+        known = matched = 0
+        for i, slot in enumerate(SHOP_SLOTS[:3]):
+            if i == 2 and known == 0:
+                break  # 目标槽最多命中 1，达不到内容判定门槛 2
+            results[i] = self._match_one(frame, slot, "items", obs, "shop")
+            matched += 1
+            known += 1 if results[i].known else 0
+            if known >= 2:
+                for j in range(i + 1, len(SHOP_SLOTS)):
+                    results[j] = self._match_one(
+                        frame, SHOP_SLOTS[j], "items", obs, "shop")
+                    matched += 1
+                break
+        obs.confidences["matched_shop"] = matched
         return results
+
+    def _match_souvenir(self, frame: Frame, obs: Observation,
+                        full: bool) -> list[MatchResult]:
+        """纪念品槽门控：full 时 3 槽全量；否则顺序探针，命中数
+        已不可能达到内容判定门槛 2 才停（与全量结果一致）。"""
+        if full:
+            obs.confidences["matched_souvenir"] = len(SOUVENIR_SLOTS)
+            return self._match_slots(frame, SOUVENIR_SLOTS, "souvenirs",
+                                     obs, "souvenir")
+        results = self._skipped(len(SOUVENIR_SLOTS))
+        known = matched = 0
+        for i, slot in enumerate(SOUVENIR_SLOTS):
+            if known < 2 and known + (len(SOUVENIR_SLOTS) - i) < 2:
+                break  # 剩余槽全命中也达不到门槛 2
+            results[i] = self._match_one(frame, slot, "souvenirs",
+                                         obs, "souvenir")
+            matched += 1
+            known += 1 if results[i].known else 0
+        obs.confidences["matched_souvenir"] = matched
+        return results
+
+    def _match_augment(self, frame: Frame, obs: Observation,
+                       needed: bool) -> list[MatchResult]:
+        """强化槽门控：needed（绿卡面板或强化锚点可胜出）才匹配，
+        否则整类跳过——无绿卡时强化内容不进任何场景分。"""
+        if not needed:
+            obs.confidences["matched_augment"] = 0
+            return self._skipped(len(AUGMENT_SLOTS))
+        obs.confidences["matched_augment"] = len(AUGMENT_SLOTS)
+        return self._match_slots(frame, AUGMENT_SLOTS, "augments",
+                                 obs, "augment")
 
     def _anchor_score(self, frame: Frame, scene: str) -> float:
         """锚点模板相似度；无该锚点模板时返回 0。"""
@@ -143,37 +226,46 @@ class Recognizer:
         obs.inventory = [r.name for r in inv_results]
         obs.gold = self._recognize_gold(frame, obs)
 
-        # 内容匹配（场景判定依据 + 场景内才采纳）
-        shop_results = self._match_slots(frame, SHOP_SLOTS, "items",
-                                         obs, "shop")
-        souvenir_results = self._match_slots(frame, SOUVENIR_SLOTS,
-                                             "souvenirs", obs, "souvenir")
-        augment_results = self._match_slots(frame, AUGMENT_SLOTS,
-                                            "augments", obs, "augment")
-        shop_known = sum(1 for r in shop_results if r.known)
-        souvenir_known = sum(1 for r in souvenir_results if r.known)
-        augment_known = sum(1 for r in augment_results if r.known)
+        # 先算廉价面板特征与锚点分，再门控内容匹配（见模块
+        # docstring）；锚点无模板时 _anchor_score 直接返回 0。
         feat = self._scene_features(frame)
         obs.confidences["feat_green"] = feat["green"]
         obs.confidences["feat_shop_panel"] = feat["shop_panel"]
         obs.confidences["feat_augment_orange"] = feat["augment_orange"]
         # 绿卡选择面板：橙色齿轮图标 -> 强化；否则纪念品徽章
         choice = feat["green"] > 0.25
+        anchors = {scene: self._anchor_score(frame, scene)
+                   for scene in ("shop", "souvenir", "augment", "combat")}
+
+        # 内容匹配（场景判定依据 + 场景内才采纳），按面板/锚点门控
+        shop_results = self._match_shop(
+            frame, obs,
+            full=(feat["shop_panel"] > SHOP_PANEL_AMBIGUOUS
+                  or anchors["shop"] >= ANCHOR_WIN))
+        souvenir_results = self._match_souvenir(
+            frame, obs,
+            full=(choice or anchors["souvenir"] >= ANCHOR_WIN))
+        augment_results = self._match_augment(
+            frame, obs,
+            needed=(choice or anchors["augment"] >= ANCHOR_WIN))
+        shop_known = sum(1 for r in shop_results if r.known)
+        souvenir_known = sum(1 for r in souvenir_results if r.known)
+        augment_known = sum(1 for r in augment_results if r.known)
         is_augment = choice and (feat["augment_orange"] > 0.02
                                  or augment_known >= 1)
 
         scores = {
-            "shop": max(self._anchor_score(frame, "shop"),
+            "shop": max(anchors["shop"],
                         min(1.0, shop_known / 3) if shop_known >= 2 else 0.0,
                         0.85 if feat["shop_panel"] > 0.60 and not choice
                         else 0.0),
-            "souvenir": max(self._anchor_score(frame, "souvenir"),
+            "souvenir": max(anchors["souvenir"],
                             0.9 if souvenir_known >= 2 else 0.0,
                             0.85 if choice and not is_augment else 0.0),
-            "augment": max(self._anchor_score(frame, "augment"),
+            "augment": max(anchors["augment"],
                            0.9 if augment_known >= 1 and choice else 0.0,
                            0.85 if is_augment else 0.0),
-            "combat": max(self._anchor_score(frame, "combat"),
+            "combat": max(anchors["combat"],
                           0.6 if hero_result.known and not choice
                           and feat["shop_panel"] <= 0.60 else 0.0),
         }

@@ -44,7 +44,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=["numpy"],  # NumPy 仅源码可选加速，不进 exe（体积）
     noarchive=False,
     optimize=0,
 )

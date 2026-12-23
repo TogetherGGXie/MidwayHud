@@ -292,8 +292,18 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
                  if b.endswith(".txt")
                  and ("english" in b or "schinese" in b)
                  and ("addon" in b or "dota" in b
-                      or b.startswith("abilities_") or "dark_carnival" in b)]
-    for path, data in read_preferred(sorted(loc_bases)):
+                      or "dark_carnival" in b
+                      or b.startswith(("abilities_", "items_")))]
+    # 活动名优先：dark_carnival/addon 先读、setdefault 先到先得，
+    # abilities/dota/items 只补缺，不覆盖活动内的改名。
+    def _loc_priority(base: str) -> tuple[int, str]:
+        if "dark_carnival" in base:
+            return (0, base)
+        if "addon" in base:
+            return (1, base)
+        return (2, base)
+    for path, data in read_preferred(sorted(loc_bases,
+                                            key=_loc_priority)):
         try:
             tokens = localization_tokens(data)
         except KVError as exc:
@@ -409,10 +419,17 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
 
     if not (items or souvenirs or augments or heroes):
         raise ExtractError("未找到可用游戏数据，请检查游戏目录或更新 Dota 2")
-    # ---- 图标模板
+    # ---- 图标模板（失败不拖垮目录：catalog 照常落盘）
     report("icons", "提取图标模板…")
-    icon_stats = _extract_icons(sources, by_base, items, souvenirs,
-                                augments, heroes, out_dir, report)
+    try:
+        icon_stats = _extract_icons(sources, by_base, items, souvenirs,
+                                    augments, heroes, out_dir, report)
+    except Exception as exc:  # 图标阶段整体异常也保目录
+        icon_stats = {"icons_ok": {}, "icons_failed": {},
+                      "icons_total_ok": 0, "icon_formats": {},
+                      "icon_fail_reasons": {f"图标阶段失败: {exc}"[:60]: 1},
+                      "templates_dir": str(out_dir / "templates_extract")}
+        stats["icon_stage_error"] = str(exc)
     stats.update(icon_stats)
     stats["items"] = len(items)
     stats["souvenirs"] = len(souvenirs)
@@ -444,16 +461,26 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
     return stats
 
 
-def _icon_candidates(internal: str, name_en: str) -> list[str]:
+# 英文名 slug 猜的文件名只认这些目录，避免撞上同名肖像/背景图
+_SLUG_DIRS = {"items", "spellicons", "dark_carnival"}
+
+
+def _icon_candidates(internal: str,
+                     name_en: str) -> list[tuple[str, bool]]:
+    """候选图标文件名 (basename, 是否 slug 猜测)。"""
     short = internal[5:] if internal.startswith("item_") else internal
-    stems = [internal, short]
+    stems = [(internal, False), (short, False)]
     if name_en:
         slug = re.sub(r"[^a-z0-9]+", "_", name_en.lower()).strip("_")
         if slug:
-            stems.append(slug)
-    bases = []
-    for stem in stems:
-        bases += [f"{stem}_png.vtex_c", f"{stem}.vtex_c"]
+            stems.append((slug, True))
+    bases: list[tuple[str, bool]] = []
+    seen: set[str] = set()
+    for stem, is_slug in stems:
+        for base in (f"{stem}_png.vtex_c", f"{stem}.vtex_c"):
+            if base not in seen:
+                seen.add(base)
+                bases.append((base, is_slug))
     return bases
 
 
@@ -472,57 +499,82 @@ def _extract_icons(sources, by_base, items, souvenirs, augments,
     manifest = []
     for category, group in groups:
         folder = templates_root / category
-        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            failed[category] += len(group)
+            fail_reasons[f"模板目录不可写: {exc}"[:60]] += len(group)
+            done += len(group)
+            continue
         for internal, record in group.items():
             done += 1
             if done % 50 == 0:
                 report("icons", f"图标 {done}/{total}", done, total)
-            candidates: list[str] = []
-            for base in _icon_candidates(internal,
-                                         record.get("name_en", "")):
-                candidates += by_base.get(base, [])
-            if not candidates:
+            # 单个图标任何异常只计数，不中断其余图标与 catalog 落盘
+            try:
+                candidates: list[str] = []
+                for base, is_slug in _icon_candidates(
+                        internal, record.get("name_en", "")):
+                    for path in by_base.get(base, []):
+                        if is_slug and not (
+                                set(path.split("/")[:-1]) & _SLUG_DIRS):
+                            continue
+                        if path not in candidates:
+                            candidates.append(path)
+                if not candidates:
+                    failed[category] += 1
+                    fail_reasons["未找到图标文件"] += 1
+                    continue
+                candidates.sort(key=lambda p: (
+                    0 if category == "heroes" and p.rsplit("/", 1)[0] ==
+                    "panorama/images/heroes" else 1,
+                    0 if "panorama/images" in p else 1,
+                    0 if category.rstrip("s") in p
+                    or "dark_carnival" in p else 1, p))
+                decoded = None
+                last_error = ""
+                for path in candidates:  # 全部候选都试，不截断
+                    try:
+                        frame, fmt = decode_vtex(sources.read(path))
+                        decoded = (frame, fmt, path)
+                        break
+                    except (VTexError, OSError, VPKError) as exc:
+                        last_error = str(exc)
+                        if isinstance(exc, VTexError) \
+                                and exc.format_name:
+                            formats[exc.format_name] += 1
+                if decoded is None:
+                    failed[category] += 1
+                    fail_reasons[last_error[:60] or "解码失败"] += 1
+                    continue
+                frame, fmt, path = decoded
+                if frame.width > 256 or frame.height > 256:
+                    scale = 256 / max(frame.width, frame.height)
+                    frame = frame.resize(
+                        max(1, int(frame.width * scale)),
+                        max(1, int(frame.height * scale)))
+                frame.save_png(folder / f"{internal}.png")
+                manifest.append(f"{category}/{internal}.png")
+                formats[fmt] += 1
+                record["icon"] = path
+                ok[category] += 1
+                if category in ("souvenirs", "augments") \
+                        and record.get("name_zh"):
+                    aliases[internal] = record["name_zh"]
+            except Exception as exc:
                 failed[category] += 1
-                fail_reasons["未找到图标文件"] += 1
-                continue
-            candidates.sort(key=lambda p: (
-                0 if category == "heroes" and p.rsplit("/", 1)[0] ==
-                "panorama/images/heroes" else 1,
-                0 if "panorama/images" in p else 1,
-                0 if category.rstrip("s") in p or "dark_carnival" in p
-                else 1, p))
-            decoded = None
-            last_error = ""
-            for path in candidates[:4]:
-                try:
-                    frame, fmt = decode_vtex(sources.read(path))
-                    decoded = (frame, fmt, path)
-                    break
-                except (VTexError, OSError, VPKError) as exc:
-                    last_error = str(exc)
-                    if isinstance(exc, VTexError) and exc.format_name:
-                        formats[exc.format_name] += 1
-            if decoded is None:
-                failed[category] += 1
-                fail_reasons[last_error[:60] or "解码失败"] += 1
-                continue
-            frame, fmt, path = decoded
-            formats[fmt] += 1
-            if frame.width > 256 or frame.height > 256:
-                scale = 256 / max(frame.width, frame.height)
-                frame = frame.resize(max(1, int(frame.width * scale)),
-                                     max(1, int(frame.height * scale)))
-            frame.save_png(folder / f"{internal}.png")
-            manifest.append(f"{category}/{internal}.png")
-            record["icon"] = path
-            ok[category] += 1
-            if category in ("souvenirs", "augments") \
-                    and record.get("name_zh"):
-                aliases[internal] = record["name_zh"]
-    (templates_root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (templates_root / "aliases.json").write_text(
-        json.dumps(aliases, ensure_ascii=False, indent=1),
-        encoding="utf-8")
+                fail_reasons[f"{type(exc).__name__}: {exc}"[:60]] += 1
+    try:
+        (templates_root / "manifest.json").write_text(
+            json.dumps(manifest), encoding="utf-8")
+    except OSError as exc:
+        fail_reasons[f"manifest.json 写入失败: {exc}"[:60]] += 1
+    try:
+        (templates_root / "aliases.json").write_text(
+            json.dumps(aliases, ensure_ascii=False, indent=1),
+            encoding="utf-8")
+    except OSError as exc:
+        fail_reasons[f"aliases.json 写入失败: {exc}"[:60]] += 1
     return {
         "icons_ok": dict(ok), "icons_failed": dict(failed),
         "icons_total_ok": sum(ok.values()),

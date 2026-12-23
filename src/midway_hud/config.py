@@ -39,7 +39,8 @@ class Config:
     vote_frames: int = 3
     shuffle_exe: str = ""
     dota_path: str = ""           # 手动指定 Dota 2 目录，空=自动找 Steam 库
-    auto_extract: bool = True      # 首次启动自动生成本机目录和识别模板
+    auto_extract: bool = False     # 默认关：不自动偷跑长任务，仪表盘手动提取；开则失败退避24h
+    adapt_routes: bool = True      # 路线装不在英雄池时自动替换（可关）
     data_feed_url: str = ""       # 授权馈送，默认空=关闭
     compact_hud: bool = True
     overlay_opacity: float = 0.92

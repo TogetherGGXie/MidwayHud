@@ -22,9 +22,18 @@ def _is_dota_root(path: Path) -> bool:
         (path / "game" / "dota").is_dir()
 
 
+def _clean_path_text(path: str | Path) -> str:
+    """去掉粘贴路径时常带的空白与成对引号。"""
+    text = str(path).strip()
+    while len(text) >= 2 and text[0] == text[-1] \
+            and text[0] in ("'", '"'):
+        text = text[1:-1].strip()
+    return text
+
+
 def normalize_dota_path(path: str | Path) -> Path | None:
     """把用户给的任意层级路径归一到 dota 2 beta 根目录。"""
-    p = Path(path).expanduser()
+    p = Path(_clean_path_text(path)).expanduser()
     candidates = [p, p / "dota 2 beta",
                   p / "steamapps" / "common" / "dota 2 beta",
                   p / "common" / "dota 2 beta"]
@@ -125,13 +134,21 @@ def _dota_in_library(library: Path) -> Path | None:
 def find_dota_install(manual_path: str = "") -> tuple[Path | None, list[str]]:
     """返回 (dota 根目录或 None, 尝试过的路径说明)。"""
     tried: list[str] = []
+    manual_path = _clean_path_text(manual_path)
     if manual_path:
         root = normalize_dota_path(manual_path)
         tried.append(f"手动指定 {manual_path}")
         if root:
             return root, tried
-        return None, tried + ["手动指定路径下没有 game/dota，"
-                               "请填 dota 2 beta 目录或 Steam 目录"]
+        # 手动给的是 Steam 根时枚举其全部库（含 libraryfolders）
+        manual = Path(manual_path).expanduser()
+        if manual.is_dir():
+            for library in steam_libraries(manual):
+                root = _dota_in_library(library)
+                if root:
+                    return root, tried
+        # 手动路径找不到不直接放弃：回退注册表/常见目录自动找
+        tried.append("手动指定路径下没有找到 Dota 2，改自动查找")
     roots = _registry_steam_paths() + _common_steam_paths()
     seen = set()
     for steam_root in roots:

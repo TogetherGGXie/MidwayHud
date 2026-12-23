@@ -11,7 +11,6 @@ if errorlevel 1 (
 python --version
 echo 正在安装/升级 PyInstaller（仅构建机需要，exe 本身零依赖）…
 python -m pip install --upgrade pyinstaller
-if not errorlevel 1 python -m pip install "numpy>=1.24"
 if errorlevel 1 (
   echo [错误] PyInstaller 安装失败，请检查网络后重试
   pause

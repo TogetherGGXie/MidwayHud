@@ -153,8 +153,8 @@ def decode_vtex(data: bytes) -> tuple[Frame, str]:
             if entry + 12 > len(header):
                 break
             etype, eoffset, esize = struct.unpack_from("<III", header, entry)
-            # eoffset 相对 offset 字段位置（entry+4），且含 -8 修正
-            estart = entry + 4 + eoffset - 8
+            # eoffset 相对 offset 字段位置（entry+4）
+            estart = entry + 4 + eoffset
             blob = header[estart:estart + esize]
             if etype == _EXTRA_METADATA and len(blob) >= 6:
                 _unk, nw, nh = struct.unpack_from("<HHH", blob, 0)
@@ -170,16 +170,30 @@ def decode_vtex(data: bytes) -> tuple[Frame, str]:
     pixel_start = start + size
     pixel_data = data[pixel_start:]
 
-    # 内嵌 PNG：嗅探 magic（format 字节不可靠时也认）
-    png_at = pixel_data.find(b"\x89PNG\r\n\x1a\n")
+    # 内嵌 PNG：嗅探 magic（format 字节不可靠时也认）。
+    # 多个 mip 各内嵌一张 PNG 时取最大的一张，不取第一张小图。
+    png_magic = b"\x89PNG\r\n\x1a\n"
+    png_at = pixel_data.find(png_magic)
     if fmt in (16, 18) or (0 <= png_at <= 64):
         if png_at < 0:
             raise VTexError("声明 PNG 格式但找不到 PNG 数据", format_name)
-        try:
-            return decode_image(pixel_data[png_at:]), format_name
-        except ImageError as exc:
-            raise VTexError(f"内嵌 PNG 解码失败: {exc}",
-                            format_name) from exc
+        best: Frame | None = None
+        last_error: ImageError | None = None
+        at = png_at
+        while at >= 0:
+            try:
+                frame = decode_image(pixel_data[at:])
+            except ImageError as exc:
+                last_error = exc
+            else:
+                if best is None or frame.width * frame.height \
+                        > best.width * best.height:
+                    best = frame
+            at = pixel_data.find(png_magic, at + len(png_magic))
+        if best is None:
+            raise VTexError(f"内嵌 PNG 解码失败: {last_error}",
+                            format_name) from last_error
+        return best, format_name
     if fmt in (15, 17, 29, 30):
         raise VTexError(f"内嵌 {format_name} 无解码器", format_name)
     if fmt not in _BLOCK_BYTES and fmt not in _PIXEL_BYTES:

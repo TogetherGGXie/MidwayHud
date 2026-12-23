@@ -23,6 +23,7 @@ try:
 except ImportError:  # 支持纯标准库模式
     np = None
 from dataclasses import dataclass
+from operator import mul
 from pathlib import Path
 
 from .frame import Frame, ImageError, load_image
@@ -97,15 +98,34 @@ class TemplateLibrary:
         self._lock = threading.RLock()
         self._matrices = {}
         self.load_errors: list[str] = []
+        # 按来源分层：热加载同一目录时整层替换（清掉已删除/改名
+        # 的旧模板），后加载的层覆盖先加载的同名模板，提取层
+        # 清空后内置层仍在。add() 的手工模板单独一层。
+        self._layers: dict[str, dict[str, dict[str, list[float]]]] = {}
+        self._layer_errors: dict[str, list[str]] = {}
         if self.root:
             self.load(self.root)
 
+    def _refresh(self) -> None:
+        merged: dict[str, dict[str, list[float]]] = {
+            cat: {} for cat in CATEGORIES}
+        for layer in self._layers.values():
+            for category, entries in layer.items():
+                merged.setdefault(category, {}).update(entries)
+        self.templates = merged
+        self._matrices.clear()  # 模板变化后矩阵缓存失效
+        self.load_errors = [error for errors
+                            in self._layer_errors.values()
+                            for error in errors]
+
     def load(self, root: str | Path) -> None:
-        root = Path(root)
         with self._lock:
-            self._load(root)
+            self._load(Path(root))
 
     def _load(self, root: Path) -> None:
+        key = str(root.resolve())
+        layer: dict[str, dict[str, list[float]]] = {}
+        errors: list[str] = []
         # 提取模板的 ASCII 文件名 -> 中文名映射（v0.3.0 aliases.json）
         aliases = dict(NAME_ALIASES)
         alias_file = root / "aliases.json"
@@ -117,7 +137,8 @@ class TemplateLibrary:
                     aliases.update({str(k): str(v)
                                     for k, v in extra.items()})
             except (OSError, ValueError) as exc:
-                self.load_errors.append(f"{alias_file}: {exc}")
+                errors.append(f"{alias_file}: {exc}")
+        # manifest 清单过滤过期图标（GPT 版）；无清单则全量加载
         manifest = root / "manifest.json"
         active = None
         if manifest.is_file():
@@ -125,7 +146,7 @@ class TemplateLibrary:
             try:
                 active = set(json.loads(manifest.read_text(encoding="utf-8")))
             except (ValueError, TypeError, OSError):
-                self.load_errors.append("图标清单无效，请重新提取")
+                errors.append("图标清单无效，请重新提取")
         for category in CATEGORIES:
             folder = root / category
             if not folder.is_dir():
@@ -135,20 +156,33 @@ class TemplateLibrary:
                     continue
                 if path.suffix.lower() not in IMAGE_SUFFIXES:
                     continue
+                name = aliases.get(path.stem, path.stem)
                 try:
-                    self.add(category, aliases.get(path.stem, path.stem),
-                             load_image(path))
+                    vector = normalize_icon(load_image(path))
                 except (ImageError, OSError) as exc:
-                    self.load_errors.append(f"{path}: {exc}")
+                    errors.append(f"{path}: {exc}")
+                    continue
+                if vector is None:
+                    errors.append(
+                        f"{category}/{name}: 模板近乎纯色，已跳过")
+                    continue
+                layer.setdefault(category, {})[name] = vector
+        # 同一来源重载：替换整层（保留层序），旧模板不残留
+        self._layers[key] = layer
+        self._layer_errors[key] = errors
+        self._refresh()
 
     def add(self, category: str, name: str, frame: Frame) -> bool:
         with self._lock:
             vector = normalize_icon(frame)
             if vector is None:
-                self.load_errors.append(f"{category}/{name}: 模板近乎纯色，已跳过")
+                self._layer_errors.setdefault("", []).append(
+                    f"{category}/{name}: 模板近乎纯色，已跳过")
+                self._refresh()
                 return False
-            self.templates.setdefault(category, {})[name] = vector
-            self._matrices.pop(category, None)
+            self._layers.setdefault("", {}).setdefault(
+                category, {})[name] = vector
+            self._refresh()
             return True
 
     def counts(self) -> dict[str, int]:
@@ -177,15 +211,22 @@ class TemplateLibrary:
             return MatchResult(None, 0.0, 0.0, blank=True)
         if fast:
             scores = np.einsum("ij,j->i", matrix, vector)
-            best, second = scores.argsort()[-2:][::-1]
-            best_score, best_name = float(scores[best]), names[best]
-            second_score, second_name = float(scores[second]), names[second]
+            scored = [(float(scores[i]), names[i])
+                      for i in range(len(names))]
         else:
-            scored = sorted(
-                ((sum(a * b for a, b in zip(vector, tmpl)), name)
-                 for name, tmpl in entries), reverse=True)
-            best_score, best_name = scored[0]
-            second_score, second_name = scored[1] if len(scored) > 1 else (0.0, None)
+            # sum(map(mul)) 与逐项乘加同序同舍入，只是 C 层循环更快
+            scored = [(sum(map(mul, vector, tmpl)), name)
+                      for name, tmpl in pool.items()]
+        best_score, best_name = max(scored)
+        # 与最佳向量完全相同的重名模板不算竞争者，否则 margin
+        # 恒为 0、永远判未知；次佳取向量不同的最高分。
+        second_score, second_name = 0.0, None
+        for score, name in scored:
+            if name == best_name or pool[name] == pool[best_name]:
+                continue
+            if second_name is None or (score, name) > (second_score,
+                                                       second_name):
+                second_score, second_name = score, name
         confidence = max(0.0, min(1.0, best_score))
         margin = best_score - second_score
         if confidence < self.threshold or margin < self.min_margin:
