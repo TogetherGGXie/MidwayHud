@@ -17,18 +17,25 @@ from __future__ import annotations
 
 import math
 import threading
+from dataclasses import dataclass, replace
+from operator import mul
+from pathlib import Path
 
 try:
     import numpy as np
 except ImportError:  # 支持纯标准库模式
     np = None
-from dataclasses import dataclass
-from operator import mul
-from pathlib import Path
 
 from .frame import Frame, ImageError, load_image
 
-CATEGORIES = ("items", "souvenirs", "heroes", "digits", "anchors", "augments")
+try:
+    from math import sumprod
+except ImportError:  # Python 3.10 / 3.11
+    def sumprod(left, right):
+        return sum(map(mul, left, right))
+
+CATEGORIES = ("items", "souvenirs", "heroes", "digits", "anchors", "augments",
+              "hero_abilities")
 ICON_SIZE = 24
 IMAGE_SUFFIXES = {".bmp", ".png", ".ppm"}
 # 模板文件名用 ASCII（Wine/旧代码页下中文文件名会丢失），
@@ -88,6 +95,25 @@ def is_blank(frame: Frame, std_threshold: float = 6.0) -> bool:
     return std < std_threshold
 
 
+def _backpack_vector(frame: Frame) -> list[float] | None:
+    """背包的灰色图标保留 HSV 明度，彩色装备的加权灰度会丢掉蓝紫色高光。"""
+    pixels = frame.pixels
+    gray = bytes(map(max, pixels[::3], pixels[1::3], pixels[2::3]))
+    rgb = bytearray(len(pixels))
+    rgb[::3] = rgb[1::3] = rgb[2::3] = gray
+    return normalize_icon(Frame(frame.width, frame.height, rgb))
+
+
+def _uncovered_columns(vector):
+    """禁用装备有两条固定竖栏，去掉遮挡列后重新做零均值归一化。"""
+    visible = [v for i, v in enumerate(vector)
+               if i % ICON_SIZE in {0, 1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16, 23}]
+    mean = sum(visible) / len(visible)
+    visible = [v - mean for v in visible]
+    norm = math.sqrt(sum(v * v for v in visible)) or 1
+    return [v / norm for v in visible]
+
+
 class TemplateLibrary:
     def __init__(self, root: str | Path | None = None,
                  threshold: float = 0.75, min_margin: float = 0.03,
@@ -100,6 +126,8 @@ class TemplateLibrary:
             cat: {} for cat in CATEGORIES}
         self._lock = threading.RLock()
         self._matrices = {}
+        self._barred_items = {}
+        self._recent: dict[tuple, MatchResult] = {}
         self.load_errors: list[str] = []
         # 按来源分层：热加载同一目录时整层替换（清掉已删除/改名
         # 的旧模板），后加载的层覆盖先加载的同名模板，提取层
@@ -116,6 +144,8 @@ class TemplateLibrary:
             for category, entries in layer.items():
                 merged.setdefault(category, {}).update(entries)
         self.templates = merged
+        self._barred_items.clear()
+        self._recent = {}
         self._matrices.clear()  # 模板变化后矩阵缓存失效
         self.load_errors = [error for errors
                             in self._layer_errors.values()
@@ -161,7 +191,8 @@ class TemplateLibrary:
                     continue
                 name = aliases.get(path.stem, path.stem)
                 try:
-                    vector = normalize_icon(load_image(path))
+                    icon = load_image(path)
+                    vector = normalize_icon(icon)
                 except (ImageError, OSError) as exc:
                     errors.append(f"{path}: {exc}")
                     continue
@@ -170,6 +201,8 @@ class TemplateLibrary:
                         f"{category}/{name}: 模板近乎纯色，已跳过")
                     continue
                 layer.setdefault(category, {})[name] = vector
+                if category == "items":
+                    layer.setdefault("backpack", {})[name] = _backpack_vector(icon) or vector
         # 同一来源重载：替换整层（保留层序），旧模板不残留
         self._layers[key] = layer
         self._layer_errors[key] = errors
@@ -185,15 +218,38 @@ class TemplateLibrary:
                 return False
             self._layers.setdefault("", {}).setdefault(
                 category, {})[name] = vector
+            if category == "items":
+                self._layers[""].setdefault("backpack", {})[name] = _backpack_vector(frame) or vector
             self._refresh()
             return True
 
     def counts(self) -> dict[str, int]:
         with self._lock:
-            return {cat: len(items) for cat, items in self.templates.items()}
+            return {cat: len(pool) for cat, pool in self.templates.items()
+                    if cat != "backpack"}
 
     def match(self, category: str, roi_frame: Frame,
               candidates: list[str] | None = None) -> MatchResult:
+        # 同一格在连续帧通常完全相同。仅缓存小图标，不保留整帧或锚点区域。
+        if candidates is not None or len(roi_frame.pixels) > 96 * 1024:
+            return self._match(category, roi_frame, candidates)
+        key = (category, roi_frame.width, roi_frame.height, roi_frame.pixels,
+               self.threshold, self.min_margin)
+        with self._lock:
+            recent = self._recent
+            cached = recent.get(key)
+            if cached is not None:
+                return replace(cached)
+        result = self._match(category, roi_frame, None)
+        with self._lock:
+            # 若匹配期间发生热加载，recent 仍指向弃用的缓存。
+            if len(recent) >= 64:
+                recent.pop(next(iter(recent)))
+            recent[key] = replace(result)
+        return result
+
+    def _match(self, category: str, roi_frame: Frame,
+               candidates: list[str] | None) -> MatchResult:
         if is_blank(roi_frame):
             return MatchResult(None, 0.0, 0.0, blank=True)
         with self._lock:
@@ -215,13 +271,36 @@ class TemplateLibrary:
             scored = [(float(scores[i]), names[i])
                       for i in range(len(names))]
         else:
-            # sum(map(mul)) 与逐项乘加同序同舍入，只是 C 层循环更快
-            scored = [(sum(map(mul, vector, tmpl)), name)
+            scored = [(sumprod(vector, tmpl), name)
                       for name, tmpl in pool.items()]
+        return self._rank(category, pool, scored)
+
+    def match_barred_item(self, icon: Frame) -> MatchResult | None:
+        """只在两条竖栏都存在时复核，避免一般低分图标误匹配。"""
+        vector = normalize_icon(icon)
+        if vector is None:
+            return None
+        for x in (6, 7, 8, 19, 20, 21):
+            col = vector[x::ICON_SIZE]
+            if max(col) - min(col) > .055:
+                return None
+        with self._lock:
+            pool = self.templates["items"]
+            if not pool:
+                return None
+            if not self._barred_items:
+                self._barred_items = {k: _uncovered_columns(v) for k, v in pool.items()}
+            visible = _uncovered_columns(vector)
+            scored = [(sumprod(visible, tmpl), name)
+                      for name, tmpl in self._barred_items.items()]
+        result = self._rank("items", pool, scored)
+        return result if result.known and result.confidence >= .8 and result.margin >= .08 else None
+
+    def _rank(self, category, pool, scored) -> MatchResult:
         best_score, best_name = max(scored)
         # 同一显示名的内部别名共享图标时不制造歧义。不同显示名
         # 共用图标时保留 unknown，避免按字典序猜错物品。
-        labels = self.item_names if category == "items" else {}
+        labels = self.item_names if category in ("items", "backpack") else {}
         best_label = labels.get(best_name, best_name)
         def same_candidate(name: str) -> bool:
             if labels:

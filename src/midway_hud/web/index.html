@@ -11,15 +11,206 @@ header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;
 main{max-width:1500px;margin:auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;padding:18px clamp(12px,2.5vw,34px) 36px}section{grid-column:span 6;min-width:0;background:linear-gradient(145deg,#142131,#101925 74%);border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 12px 34px #03070c50;scroll-margin-top:78px}section:first-child{grid-column:span 7}section:nth-child(2){grid-column:span 5}section:nth-child(3){grid-column:span 6}section:nth-child(4){grid-column:span 6}section:nth-child(5){grid-column:span 7}section:nth-child(6){grid-column:span 5}h2{font-size:15px;letter-spacing:.01em;margin:0 0 11px;color:var(--gold)}section h2:not(:first-child){padding-top:15px;border-top:1px solid #26374a}.rec{border-top:1px solid #26374a;padding:10px 0}.rec:first-of-type{border-top:0}.rec .name{font-weight:650}.score{color:var(--gold);float:right;font-variant-numeric:tabular-nums}.reasons{color:var(--muted);font-size:12px;margin-top:3px}.pick{outline:1px solid #b78b43;border-radius:9px;padding:10px;background:#382b184c}
 label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}input,select{width:100%;min-height:36px;padding:7px 10px;background:#0b1420;color:var(--text);border:1px solid #31465e;border-radius:8px;font:inherit}input:focus,select:focus{outline:2px solid #568db5;border-color:transparent}button{background:#183247;color:#c6e6f5;border:1px solid #365b73;border-radius:8px;padding:7px 11px;cursor:pointer;margin:5px 5px 0 0;font:inherit;font-size:12px;transition:background .15s,border-color .15s}button:hover{background:#214763;border-color:#6796ac}button:focus-visible{outline:2px solid var(--gold)}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.cell{aspect-ratio:1;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:11px;text-align:center;background:#0c1622;padding:2px}.cell.heart{background:#562622;color:#ffc1b1}.cell.tome{background:#1b3858;color:#b5d7ff}.cell.gold500{background:#504012;color:#ffe08a}.cell.gold150{background:#2d291a;color:#d7c58b}.cell.opened{opacity:.38}.cell.sel{outline:2px solid var(--gold)}.warn{color:var(--red);font-size:12px}.note{color:var(--muted);font-size:12px}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.hero-tools{max-width:1500px;margin:18px auto 0;padding:0 clamp(12px,2.5vw,34px)}.hero-bar{display:grid;grid-template-columns:minmax(190px,1.25fr) minmax(200px,2fr) auto;align-items:end;gap:12px;padding:15px 17px;border:1px solid #31516a;background:linear-gradient(110deg,#132b3a,#142031);border-radius:13px}.hero-bar label{margin:0}.hero-now{font-weight:650;color:#d4e7f2;padding:8px 0}.hero-nav{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.hero-nav a{font-size:12px;padding:6px 10px;border:1px solid #31465e;border-radius:99px;color:#a9bed1}.live-rec{padding:10px 12px;border-left:2px solid var(--mint);background:#0d1b24;border-radius:0 8px 8px 0;color:#dbf3ec;margin-top:10px}.live-rec b{color:var(--mint)}.toast{position:fixed;z-index:9;right:20px;bottom:20px;max-width:min(430px,90vw);padding:10px 14px;background:#163246;border:1px solid #4d7c91;border-radius:9px;box-shadow:0 8px 28px #0009;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:none}.fold{border-top:1px solid #26374a;margin-top:14px;padding-top:10px}.fold summary{cursor:pointer;color:var(--gold);font-weight:650}.hero-chip{display:inline-block;margin:3px;padding:0 6px;border-radius:99px;background:#1a2a3b;color:#abbfd3;font-size:11px}
 @media(max-width:900px){section,section:first-child,section:nth-child(2),section:nth-child(3),section:nth-child(4),section:nth-child(5),section:nth-child(6){grid-column:span 12}.hero-bar{grid-template-columns:1fr 1fr}.hero-nav{grid-column:1/-1}}@media(max-width:560px){header{gap:6px;padding:10px}.badge{font-size:11px}.hero-bar{grid-template-columns:1fr}.hero-nav{grid-column:auto}main{gap:10px;padding-top:10px}section{padding:13px}.row{grid-template-columns:1fr 1fr}}
+
+#hudBar,#hudTabs,#hudText,#hudFoot{display:none}
+.desktop{--line:#263a4a;--muted:#9eb2c5;--mint:#75e5c6;--gold:#ffcf84;height:100vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #385062;background:#0c151f}
+.desktop #hudBar{display:flex;align-items:center;gap:4px;padding:7px 9px 7px 12px;background:linear-gradient(110deg,#18343e,#122231 55%);user-select:none}
+#hudBar strong{display:flex;align-items:center;gap:7px;font-size:15px;letter-spacing:.01em;cursor:move;flex:1;align-self:stretch}
+#hudBar svg{flex:none;width:25px;height:25px;pointer-events:none}
+#hudBar button,#hudTabs button{margin:0;white-space:nowrap;border-radius:6px;line-height:18px}
+#hudBar button{padding:5px 7px;background:transparent;color:#c2d2df;border-color:transparent}
+#hudBar button:hover,#hudTabs button:hover{background:#243b4b;color:#fff}
+#hudBar #hudBrowser{display:flex;gap:5px;align-items:center;background:#163f41;color:var(--mint);border-color:#30625f;font-weight:600;margin-right:4px}
+#hudBar #hudBrowser:hover{color:#fff;background:#22605c}
+#hudBar #hudBrowser svg{width:14px;height:14px}
+#hudBar #hudExit{font-size:20px;width:30px;padding:5px}
+#hudBar #hudEdit[aria-pressed=true]{background:var(--gold);color:#112335}
+#hudBar #hudExit:hover{background:#963b43}
+.desktop #hudTabs{display:flex;gap:2px;padding:6px 9px;background:#101d2b;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+#hudTabs button{background:transparent;color:#adc0d3;border:0;flex:1;padding:7px 4px;font-size:13px}
+#hudTabs button[aria-pressed=true]{background:#214344;color:var(--mint);font-weight:650}
+.desktop #hudFoot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:6px 21px 6px 12px;background:#101d2b;color:#9cb0bf;font-size:11px}
+.desktop::after{content:"";position:fixed;bottom:2px;right:2px;width:12px;height:12px;pointer-events:none;background:repeating-linear-gradient(135deg,transparent 0 3px,#79bcbf 3px 4.5px);clip-path:polygon(100% 0,100% 100%,0 100%)}
+@media(max-width:390px){.desktop #hudFoot span:last-child{display:none}}
+#hudFoot kbd{font:inherit;color:#cadbe7}
+.desktop.compact #hudFoot{display:none}
+@media(max-width:455px){
+  .desktop:not(.compact) #hudDrag span{display:none}
+  .desktop #hudBar{padding:6px;gap:2px}
+  #hudBar button{padding-inline:5px}
+  #hudTabs button{padding-inline:2px;font-size:12px}
+}
+@media(max-width:365px){
+  .desktop #hudBar{flex-wrap:wrap}
+  #hudBar button{padding-inline:3px}
+  .desktop.compact #hudDrag span{display:none}
+  .desktop #hudTabs{padding-inline:4px;gap:0}
+}
+.desktop select,.desktop select::picker(select){appearance:base-select}
+.desktop select::picker(select){background:#112335;color:var(--text);border:1px solid #43617c}
+.desktop option{padding:5px 9px}
+.desktop option:hover{background:#214763}
+.desktop header{position:static;padding:9px 13px;gap:5px 10px;background:transparent;backdrop-filter:none;border:0}
+.desktop header h1,.desktop .hero-nav,.desktop header>span:empty{display:none}
+.desktop header .badge{font-size:12px;white-space:normal;padding:0;border:0;background:none}
+.desktop #screenBadge::before{content:"";display:inline-block;border-radius:50%;width:6px;height:6px;background:currentColor;vertical-align:2px;margin-right:6px}
+.desktop #goldBadge{color:var(--gold)}
+.desktop #lifeBadge{color:#ffaba0}
+.desktop #hudPage{flex:1;min-height:0;overflow:auto;overflow-wrap:anywhere;scrollbar-color:#385168 #0a1019;scrollbar-width:thin}
+.desktop .hero-tools{padding:0 12px;margin:0}
+.desktop .hero-bar{padding:11px 13px;grid-template-columns:1fr 1.22fr;gap:10px 16px;align-items:center;border-radius:10px;background:linear-gradient(115deg,#16323d,#142331);border-color:#2b4957}
+.desktop .hero-bar label,.desktop .hero-bar .note{color:#a8bfce;font-size:12px}
+.desktop #heroQuick{margin-top:4px;color:#ddfaf5;background:#0f212c;border-color:#355867;cursor:pointer;font-weight:600}
+.desktop .hero-now{padding:3px 0 0;font-size:13px}
+.desktop .hero-now b{color:var(--mint)}
+.desktop .hero-now .hero-chip{color:#c4dae5;background:#253c4b}
+.hud-links{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;margin-top:16px}
+.desktop .hero-bar>*,.desktop .row>*{min-width:0}
+.desktop main{padding:11px 12px 15px;gap:10px;display:block}
+.desktop section{padding:14px;box-shadow:none;background:#111e2b;border-radius:10px}
+.desktop h2{font-size:15px;color:#f4f7fb}
+.desktop .live-rec{background:#102a30;border-radius:6px}
+.desktop.picking .talent-head,.desktop.picking .talent-budget,.desktop.picking #talentHint{display:none}
+#heroPicker h2{margin:0 0 3px}
+#heroFilters,#heroChoices{display:grid;gap:6px;margin-top:10px}
+#heroFilters{grid-template-columns:auto repeat(4,1fr)}
+#heroChoices{grid-template-columns:repeat(4,minmax(0,1fr))}
+#heroPicker button{margin:0;padding:7px 2px;font-size:13px;background:#192c3c;border-color:#2c4456;color:#d9e8f4}
+#heroFilters button{color:var(--muted);background:transparent;font-size:12px;border:0;padding:5px 8px}
+#heroFilters button[aria-pressed=true]{color:var(--mint);background:#1c4143}
+#heroPicker button:hover{border-color:var(--mint);color:var(--mint);background:#1a3942}
+@media(max-width:430px){#heroFilters{gap:1px}#heroFilters button{padding-inline:1px}#heroChoices{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:800px){#heroChoices{grid-template-columns:repeat(6,minmax(0,1fr))}#heroFilters{display:flex}}
+@media(min-width:460px) and (max-height:720px){#heroChoices{grid-template-columns:repeat(5,minmax(0,1fr))}#heroPicker button{padding-block:5px}}
+.desktop section[hidden],.desktop.compact #hudPage,.desktop.compact #hudTabs{display:none}
+.desktop.compact #hudText{display:block;white-space:pre-wrap;overflow:auto;padding:11px 15px;line-height:1.8;color:#d8e8f2;background:linear-gradient(120deg,#102734,#0c151f);flex:1;scrollbar-width:thin}
+.holdings{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;border-top:1px solid #2d4455;padding-top:8px;font-size:12px;line-height:1.55}
+.holdings b{color:var(--mint);font-weight:600}.holdings span{color:#d4e7f2;overflow-wrap:anywhere}
+#runGuide{grid-column:1/-1;min-width:0;overflow-wrap:anywhere;border-top:1px solid #38515f;padding-top:10px}
+#guideAction{display:flex;gap:5px 10px;align-items:baseline;flex-wrap:wrap}
+#guideAction[hidden],#guideMore[hidden]{display:none}
+#guideAction b{font-size:16px;color:var(--gold);font-variant-numeric:tabular-nums}
+#guideAction span{font-size:12px;color:#bed4e1}
+.desktop>#guideAction{background:#102a30;padding:8px 14px;border-bottom:1px solid #28464e;overflow-wrap:anywhere}
+.desktop.compact>#guideAction,.desktop:not(.guide-page) #runGuide{display:none}
+.desktop #guideMore{margin-top:0}
+.candidate-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.candidate-inputs input{margin-top:3px;font-size:13px}
+#souvenirCompare{margin:8px 0;color:var(--gold)}
+#guideMore{font-size:13px;margin-top:5px}
+#guideMore summary{color:var(--mint);cursor:pointer;font-weight:600}
+#guideRows{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:7px}
+#guideRows b{color:var(--blue);font-weight:500}
+#guideRows span{color:#e0edf5}
+#buildPicker{grid-column:1/-1;display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+#buildPicker[hidden],#reportControls[hidden]{display:none}
+#buildPicker span{margin-right:6px}
+#buildPicker button{flex:1;padding:5px 3px;margin:0;background:#10212f;color:#b8cddd;border-color:#304c5e;transition:none}
+#buildPicker button[aria-pressed=true]{background:#1a4546;border-color:#43867b;color:var(--mint);font-weight:600}
+#buildPicker button[aria-pressed=true]::before{content:"✓ ";font-weight:700}
+#buildPicker button:hover{border-color:var(--mint)}
+#buildSignal{grid-column:1/-1;color:#c2d4df;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+#buildSignal b{color:var(--mint);margin-right:8px}
+#buildSignal[data-wait=true] b{color:var(--gold)}
+@media(min-width:900px){#buildPicker{max-width:500px}}
+@media(min-width:950px){#guideRows{grid-template-columns:auto 1fr auto 1fr;gap:5px 16px}}
+#hudText::first-line{color:var(--mint);font-weight:bold}
+.desktop .fold:first-child{margin-top:0;padding-top:0;border:0}
+.desktop .board{max-width:480px}
+.desktop .live-rec{margin:0 0 10px}
+.desktop .note{line-height:1.65}
+#routeSel{max-width:100%}
+#reportCard{line-height:1.65;overflow-wrap:anywhere}
+#reportCard .craft-row>span:last-child{flex:1}
+.desktop #heroOverview{columns:1}
+@media(min-width:840px){.desktop #heroOverview{columns:2;column-gap:24px}.desktop .reasons{break-inside:avoid}.desktop #items{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
+.recipe-controls{display:flex;align-items:center;gap:6px;margin-bottom:9px}
+.recipe-controls input{flex:1;min-width:0;font-size:13px}.recipe-controls button{flex:none;margin:0}
+#buyNow{margin:0 0 10px;font-size:13px}.craft-title,.craft-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.craft-title b{font-size:15px}.craft-title strong,.craft-price{color:var(--gold);font-variant-numeric:tabular-nums}
+.craft-row{margin-top:6px;align-items:flex-start}.craft-row>span:first-child{color:var(--muted);flex:none}
+.craft-row>div{flex:1}.craft-have{color:var(--mint)}.craft-sale{color:var(--gold)}
+.craft-part{display:inline-block;color:#dcebf4;padding:2px 6px;margin-bottom:3px;border:1px solid #30475a;border-radius:5px;background:#122633}
+.craft-part small{font-size:11px;color:#b5c8d8}.craft-part.craft-sale{border-color:#b58a46;color:var(--gold)}
+.craft-action{padding:6px 0;border-top:1px solid var(--line);margin-top:8px}
+#craftDetails{margin:7px 0 10px}#craftDetails summary{cursor:pointer;color:var(--blue);font-size:12px}
+.craft-tree ul{padding:0 0 0 14px;margin:3px 0;border-left:1px solid #345064;list-style:none;font-size:12px}
+.craft-tree li>div{display:flex;justify-content:space-between;gap:5px;line-height:1.8}
+.craft-tree li>div span:last-child{color:var(--muted);white-space:nowrap}
+.craft-link{margin:0;color:var(--blue);padding:3px 8px;font-size:12px}
+#upgradeList{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+#upgradeList button{margin:0;padding:5px 8px;text-align:left}
+#upgradeList small{display:block;color:var(--mint);font-size:11px}
+#items{margin-top:8px}.craft-price{font-size:12px}.craft-heading{font-size:13px;color:var(--gold);margin:8px 0 4px}
+#talents{grid-column:span 6;min-width:0}
+.desktop.preparing .holdings{display:none}
+.talent-head,.talent-budget,.talent-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.talent-head{justify-content:space-between;margin-bottom:9px}
+.talent-head h2{margin:0}
+#talentStyle{font-size:12px;color:var(--mint)}
+.talent-budget{margin-bottom:8px}
+.talent-budget label,.talent-budget button{margin:0}
+.talent-budget button{padding:5px 9px}
+#talentBudget{font-size:13px;width:88px;min-height:30px;padding:4px 8px}
+#talentBudget option{padding:2px 6px}
+#talentUsed{margin-left:auto;color:var(--gold);font-size:12px}
+#talentSummary{font-size:13px;margin:9px 0}
+#talentNext{color:var(--gold);font-size:12px;margin-top:4px}
+#talentTree{display:grid;grid-template-columns:4.2em repeat(8,minmax(0,1fr)) 2em;gap:4px;align-items:center;font-size:12px}
+#talentTree button{padding:3px 0;margin:0;font-size:12px;line-height:17px;background:#111e2e;color:#889eb6;border-radius:5px;border-color:#2b4157}
+#talentTree .take{background:#184a47;color:#aff5df;border-color:#37857b;font-weight:600}
+#talentTree .next{border-color:var(--gold);color:var(--gold)}
+#talentTree button:hover,#talentTree button:focus{outline:1px solid #fff}
+#talentTree b{text-align:right;color:var(--mint);font-variant-numeric:tabular-nums}
+#talentInfo{min-height:22px;margin:6px 0;font-size:12px;color:var(--blue)}
+.talent-key{font-size:11px;color:var(--muted);margin-bottom:6px}
+.talent-key span{margin-left:auto}
+#talentSteps{margin:7px 0 0;padding-left:23px;font-size:13px}
+#talentSteps li{padding:4px 0;border-bottom:1px solid var(--line)}
+#talentSteps li::marker{color:var(--mint)}
+#talentSteps small{float:right;color:var(--muted)}
+@media(max-width:900px){#talents{grid-column:span 12}}
+@media(max-width:410px){#talentTree{gap:3px;font-size:11px}.talent-budget{gap:4px}.talent-budget button{padding:5px 6px}}
 </style>
 </head>
 <body>
+<script>
+// WebView2 先显示桌面外框，避免桥接就绪前闪过长网页。
+if(window.chrome?.webview)document.body.classList.add('desktop');
+</script>
+<div id="hudBar">
+  <strong id="hudDrag" title="按住拖动悬浮窗">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#6ae2c2" d="M9 49 15 15 32 33 49 15 55 49H45L42 33 32 44 22 33 19 49Z"/><path fill="#ffce79" d="M32 8 39 16 32 24 25 16Z"/></svg>
+    <span>MidwayHud</span>
+  </strong>
+  <button id="hudBrowser" title="在默认浏览器打开完整仪表盘">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M6 3H2v11h11v-4"/></svg>网页版
+  </button>
+  <button id="hudEdit" aria-pressed="false" title="仅在打字时切换焦点，游戏识别将暂时停止">输入</button>
+  <button id="hudSize" title="切换窄窗与宽窗">加宽</button>
+  <button id="hudFold" title="切换完整面板与战斗摘要">收起</button>
+  <button id="hudHide" title="隐藏到托盘 · Ctrl+Alt+H 恢复">隐藏</button>
+  <button id="hudExit" aria-label="退出 MidwayHud" title="退出 MidwayHud">×</button>
+</div>
+<nav id="hudTabs" aria-label="悬浮窗功能">
+  <button data-page="equipment">装备</button><button data-page="route">路线</button>
+  <button data-page="talents">天赋</button>
+  <button data-page="souvenir">纪念品</button><button data-page="situation">局势</button>
+  <button data-page="heroes">英雄</button><button data-page="tools">识别</button>
+  <button data-page="shuffle">洗牌</button>
+</nav>
+<div id="hudText" title="双击展开面板">正在读取局势…</div>
+<div id="toast" class="toast" role="status"></div>
+<div id="hudPage">
 <header>
   <h1>MidwayHud</h1>
   <span class="badge" id="screenBadge">屏幕识别未启动</span>
+  <span class="badge warn" id="extractBadge" hidden></span>
   <span class="badge" id="sceneBadge">场景 —</span>
   <span class="badge" id="heroBadge">未识别英雄</span>
   <span class="badge" id="goldBadge">金币 —</span>
+  <span class="badge" id="lifeBadge">生命 —</span>
+  <span class="badge" id="stageBadge" hidden></span>
   <span class="badge" id="dataBadge">数据 —</span>
   <span class="badge" id="versionBadge">版本 —</span>
   <span style="flex:1"></span>
@@ -28,34 +219,98 @@ label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}input,se
   <a href="https://midwaymadness.org/zh/shuffle-helper" target="_blank">洗牌追踪器↗</a>
 </header>
 <div class="hero-tools"><div class="hero-bar">
-  <label>当前英雄（自动识别，可手动指定）<select id="heroQuick"><option value="">跟随屏幕识别</option></select></label>
-  <div><div class="note">当前建议</div><div class="hero-now" id="heroNow">正在读取局势…</div></div>
-  <nav class="hero-nav"><a href="#equipment">装备购买</a><a href="#souvenir">纪念品</a><a href="#situation">局势与识别</a><a href="#heroes">英雄路线</a><a href="#shuffle">洗牌棋盘</a></nav>
+  <label>当前英雄<select id="heroQuick"><option value="">跟随屏幕识别</option></select></label>
+  <div><div class="note" id="heroCaption">英雄定位</div><div class="hero-now" id="heroNow">正在读取局势…</div></div>
+  <nav class="hero-nav"><a href="#talents">准备加点</a><a href="#equipment">装备购买</a><a href="#souvenir">纪念品</a><a href="#situation">局势与识别</a><a href="#heroes">英雄路线</a><a href="#tools">提取与诊断</a><a href="#shuffle">洗牌棋盘</a></nav>
+  <div id="buildPicker" role="group" aria-label="本局流派" hidden>
+    <span>本局流派</span>
+    <button data-build="auto">自动</button>
+    <button data-build="physical">物理普攻</button>
+    <button data-build="magic">法系技能</button>
+  </div>
+  <div id="buildSignal" role="status" hidden></div>
+  <div id="runGuide" hidden>
+    <div id="guideAction"><b></b><span></span></div>
+    <details id="guideMore" open>
+      <summary>实战打法与选卡目标</summary>
+      <div id="guideRows"></div>
+    </details>
+  </div>
+  <div class="holdings">
+    <b>装备</b><span id="liveItems">等待读取装备栏</span>
+    <b>纪念品</b><span id="liveSouvenirs">等待读取持有栏</span>
+  </div>
 </div></div>
-<div id="toast" class="toast"></div>
+<div id="heroConflict" class="note" hidden style="padding:4px 14px">
+  <span></span> <button onclick="pickHero('')">跟随屏幕识别</button>
+</div>
 <main>
   <section id="equipment">
-    <h2>下一步装备（看到就买）</h2>
+    <h2>装备合成</h2>
+    <form id="recipeControls" class="recipe-controls">
+      <input type="search" id="recipeTarget" list="craftable" aria-label="查找目标装备" placeholder="输入装备名，或跟随推荐" autocomplete="off">
+      <datalist id="craftable"></datalist>
+      <button type="submit">查配方</button>
+      <button type="button" id="recipeAuto" hidden>跟随推荐</button>
+    </form>
+    <div class="live-rec" id="buyNow">正在核对装备栏…</div>
+    <details id="craftDetails" hidden><summary>查看逐级合成步骤</summary><div id="craftTree" class="craft-tree"></div></details>
     <div id="owned" class="note"></div>
+    <div id="upgradeGroup" hidden>
+      <div class="craft-heading">现有材料可以合成</div>
+      <div class="note">点目标查看缺件。各方案独立计算，共用材料只能消耗一次。</div>
+      <div id="upgradeList"></div>
+    </div>
+    <div class="craft-heading">购买建议</div>
     <div id="items"></div>
-    <div class="live-rec" id="buyNow">识别英雄后显示当前优先购买建议。</div>
     <details class="fold" open><summary>强化优先级</summary>
+    <div class="note" id="reportAugments"></div>
     <div id="augments"></div>
     <div id="gaps" class="warn"></div>
     </details>
   </section>
 
-  <section>
-    <h2>路线锁定与章节购买顺序</h2>
+  <section id="talents">
+    <div class="talent-head"><h2>准备阶段 · 天赋树</h2><b id="talentStyle"></b></div>
+    <div class="talent-budget">
+      <label for="talentBudget">升级总点数</label>
+      <button data-delta="-10" aria-label="减少十点">−10</button>
+      <button data-delta="-1" aria-label="减少一点">−</button>
+      <select id="talentBudget"></select>
+      <button data-delta="1" aria-label="增加一点">＋</button>
+      <button data-delta="10" aria-label="增加十点">＋10</button>
+      <b id="talentUsed"></b>
+    </div>
+    <div class="note" id="talentHint">按准备界面显示的总点数设置。</div>
+    <div id="talentSummary" class="live-rec" aria-live="polite">请在上方选择本局英雄。</div>
+    <div id="heroPicker" hidden>
+      <h2>选择英雄，预览加点</h2>
+      <div class="note">手选英雄也会用于装备、路线和纪念品推荐。</div>
+      <div id="heroFilters" role="group" aria-label="按英雄定位筛选"></div>
+      <div id="heroChoices"></div>
+    </div>
+    <div id="talentPlan" hidden>
+      <div class="talent-key"><b class="craft-have">绿色为推荐</b> · 格内为消耗，左起连续点 <span>格数</span></div>
+      <div id="talentTree"></div>
+      <div id="talentInfo" aria-live="polite"></div>
+      <div class="craft-heading" id="talentOrder">从零开始的加点顺序</div>
+      <ol id="talentSteps"></ol>
+    </div>
+  </section>
+  <section id="route">
+    <h2>路线锁定与购买顺序</h2>
     <div id="routeStatus" class="note">等待识别英雄…</div>
-    <label>路线</label><select id="routeSel"></select>
+    <div id="reportControls">
+    <label for="routeSel">路线</label><select id="routeSel"></select>
+    <div id="reportCard" class="rec" hidden></div>
     <label>开局纪念品</label>
     <input id="openingSouvenir" list="souvenirList" placeholder="如：石堂城护手">
     <button onclick="lockRoute()">锁定路线</button>
     <button onclick="unlockRoute()">解锁</button>
+    </div>
     <div id="buyOrder" style="margin-top:10px"></div>
-    <div class="note">买了路线装就点它标记已拥有（再点取消），
-      清单打勾、「下一件」和推荐随即推进；装备栏识别校准后将自动打勾。
+    <div class="note">漏识别时可点路线装补录，再点取消。
+      装备栏识别稳定后自动打勾，购买清单和下一件建议会一起更新。
       局内快捷键：Ctrl+Alt+B 标记下一件已买、Ctrl+Alt+L 接受路线锁定建议、
       Ctrl+Alt+1/2/3 确认当前场景第 N 张候选、Ctrl+Alt+H 显示/隐藏 HUD。</div>
     <label>手动添加已拥有装备（非路线也可以）</label>
@@ -79,20 +334,21 @@ label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}input,se
 
   <section id="souvenir">
     <h2>纪念品三选一</h2>
-    <div class="note">屏幕识别自动填入三选一候选；选完局内按 Ctrl+Alt+1/2/3
-      确认对应卡（首件自动记为开局纪念品）；认错/未认清时在这里手动修正。</div>
-    <label>候选 1</label><input id="cand1" list="souvenirList" placeholder="输入纪念品名">
-    <label>候选 2</label><input id="cand2" list="souvenirList">
-    <label>候选 3</label><input id="cand3" list="souvenirList">
+    <div class="live-rec" id="souvenirFocus" hidden></div>
+    <div class="note">选卡时自动比较候选。选完后从右下角持有栏自动更新，漏识别时可按 Ctrl+Alt+1/2/3 补录。</div>
+    <div class="candidate-inputs">
+      <label>第 1 张<input id="cand1" list="souvenirList" placeholder="纪念品名"></label>
+      <label>第 2 张<input id="cand2" list="souvenirList" placeholder="纪念品名"></label>
+      <label>第 3 张<input id="cand3" list="souvenirList" placeholder="纪念品名"></label>
+    </div>
     <datalist id="souvenirList"></datalist>
     <button onclick="submitCandidates()">对比推荐</button>
     <div id="souvenirCompare" class="note"></div>
     <div id="souvenirs"></div>
-    <div class="note">分级 T0/T1/T2 为自有种子包评分映射（目前仅 70/55 两档），
-      搭档为热门纪念品共现规则，均非社区通关统计。</div>
-    <label>已拥有纪念品（逗号分隔）</label>
-    <input id="ownedSouvenirs" placeholder="如：训练瞄准镜, 弹鼓">
-    <button onclick="submitOwned()">保存已拥有</button>
+    <div class="note" id="souvenirBasis"></div>
+    <label>手动补录纪念品（逗号分隔）</label>
+    <input id="ownedSouvenirs" list="souvenirList" placeholder="如：训练瞄准镜, 弹鼓">
+    <button onclick="submitOwned()">保存补录</button>
   </section>
 
   <section id="situation">
@@ -100,18 +356,18 @@ label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}input,se
     <div class="row">
       <div><label>英雄（手动修正，优先于识别）</label><select id="heroSel"></select></div>
       <div><label>金币（手动）</label><input id="goldInput" type="number" min="0"></div>
-      <div><label>难度 1-6</label><input id="difficulty" type="number" min="0" max="6"></div>
-      <div><label>章节 1-3</label><input id="chapter" type="number" min="0" max="3"></div>
-      <div><label>剩余生命</label><input id="lives" type="number" min="-1"></div>
+      <div><label>难度 1-6（留空自动）</label><input id="difficulty" type="number" min="0" max="6"></div>
+      <div><label>关卡 1-3（留空自动）</label><input id="chapter" type="number" min="0" max="3"></div>
+      <div><label>剩余生命（留空自动）</label><input id="lives" type="number" min="-1"></div>
       <div><label>商店当前货架（逗号分隔）</label><input id="shopOffers"></div>
     </div>
     <button onclick="submitSituation()">更新局势</button>
     <button onclick="resetRun()">新一局重置</button>
     <div class="note" style="margin-top:10px">
-      纯屏幕识别：游戏用无边框窗口。ROI 为待实机校准初始值，
-      模板库需先填充。
+      Dota 2 在前台时自动识别，建议使用无边框窗口。切到面板时保留最后一次读数。
     </div>
-    <h2 style="margin-top:16px">校准样本（一键存图，不用敲命令）</h2>
+    <div id="sampleTools">
+    <h2 id="calibration" style="margin-top:16px">校准样本（一键存图，不用敲命令）</h2>
     <div class="note">点对应按钮后<b>立刻切回游戏</b>并停留在该界面，
       4 秒后自动保存切回后的画面到 exe 同目录的
       <code>samples\</code> 文件夹（附识别状态说明；延迟是为了不把
@@ -126,25 +382,27 @@ label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}input,se
     <div id="sampleStatus" class="note" style="margin-top:6px">样本进度读取中…</div>
     <h2 style="margin-top:16px">识别状态</h2>
     <div id="recognition" class="note">等待识别…</div>
+    </div>
   </section>
 
   <section id="heroes">
-    <details class="fold"><summary>英雄梯队与路线总览（自有数据）</summary>
-    <div class="note">31 英雄 tier/职能/通用路线/热门纪念品，点英雄设为手动英雄。
-      路线为自有种子包（每英雄 1 条），非社区构筑统计。</div>
+    <details class="fold"><summary>英雄梯队与路线总览</summary>
+    <div class="note">梯队与职能沿用内置评价。点英雄后，可在「路线」中切换出装方案。</div>
     <div id="heroOverview">读取中…</div>
-    <h2 style="margin-top:16px">游戏数据提取（本地）</h2>
+    </details>
+  </section>
+  <section id="tools">
+    <h2>游戏数据提取（本地）</h2>
     <div class="note">从你本机 Dota 2 游戏文件提取全量目录（装备/纪念品/
       强化/英雄池）与图标模板，只存本机配置目录，不上传、不分发。
       游戏大更新后重跑一遍即可跟上。</div>
     <div id="extractStatus" class="note" style="margin:6px 0">读取中…</div>
     <label>Dota 2 目录（留空自动找 Steam 库）</label>
     <input id="dotaPath" placeholder="如 D:\SteamLibrary\steamapps\common\dota 2 beta">
-    <button onclick="startExtract()">提取游戏数据</button>
+    <button id="extractButton" onclick="startExtract()">提取游戏数据</button>
     <h2 style="margin-top:16px">诊断</h2>
     <button onclick="copyDiagnostics()">复制诊断信息（报障用）</button>
     <div id="diagStatus" class="note"></div>
-    </details>
   </section>
 
   <section id="shuffle">
@@ -162,8 +420,90 @@ label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}input,se
     <button onclick="boardReset()">重置棋盘</button>
   </section>
 </main>
+</div>
+<footer id="hudFoot"><span id="hudHint">拖标题移动 · 拖边框调整大小</span><span><kbd>Ctrl + Alt + H</kbd>　显隐</span></footer>
 <script>
 const $=id=>document.getElementById(id);
+let hudMode='', expandedMode='panel';
+let autoPage=true;
+function showPage(page){
+  document.body.classList.toggle('preparing',page==='talents');
+  document.body.classList.toggle('guide-page',['talents','equipment','route'].includes(page));
+  for(const button of $('hudTabs').children)
+    button.setAttribute('aria-pressed',String(button.dataset.page===page));
+  document.querySelectorAll('main>section').forEach(el=>el.hidden=el.id!==page);
+  $('hudPage').scrollTop=0;
+}
+async function hudCommand(cmd){
+  hudMode=await window.pywebview.api.hud(cmd);
+  const compact=hudMode==='compact';
+  document.body.classList.toggle('compact',compact);
+  if(!compact)expandedMode=hudMode;
+  $('hudFold').textContent=compact?'展开':'收起';
+  $('hudEdit').hidden=compact;
+  $('hudSize').hidden=compact;
+  $('hudSize').textContent=hudMode==='wide'?'窄窗':'加宽';
+  if(compact)await refreshCompact();
+  else await refresh();
+}
+async function refreshCompact(){
+  try{$('hudText').textContent=(await api('/api/compact'+(craftTarget?'?target='+encodeURIComponent(craftTarget):''))).text;}
+  catch(e){$('hudText').textContent='连接中断，正在重试…';}
+}
+window.addEventListener('pywebviewready',()=>{
+  if(!window.pywebview?.api?.hud)return;
+  document.body.classList.add('desktop');
+  $('hudTabs').after($('guideAction'));
+  const edit=$('hudEdit'), drag=$('hudDrag');
+  const fields='input:not([type=checkbox]),textarea';
+  window.setHudEditing=enabled=>{
+    drag.classList.toggle('pywebview-drag-region',enabled);
+    edit.setAttribute('aria-pressed',String(enabled));
+    edit.textContent=enabled?'回游戏':'输入';
+    $('hudHint').textContent=enabled?'正在输入 · 点「回游戏」恢复识别':'拖标题移动 · 拖边框调整大小';
+    edit.title=enabled?'结束输入，恢复点击不抢焦点':'仅在打字时切换焦点，游戏识别将暂时停止';
+    for(const field of document.querySelectorAll(fields))field.readOnly=!enabled;
+    if(!enabled)document.activeElement?.blur();
+  };
+  setHudEditing(false);
+  edit.onclick=()=>window.pywebview.api.hud(edit.getAttribute('aria-pressed')==='true'?'play':'edit');
+  document.addEventListener('mousedown',e=>{
+    if(e.target.matches(fields)&&e.target.readOnly){
+      e.preventDefault();
+      toast('需要打字时，先点顶部「输入」');
+    }
+  },true);
+  new ResizeObserver(()=>{
+    const r=drag.getBoundingClientRect();
+    window.pywebview.api.hud('dragRect',[r.left,r.top,r.right,r.bottom]);
+  }).observe(drag);
+  // 同一份表单只改变位置，切换页面和收起时保留草稿。
+  $('tools').append($('sampleTools'));
+  const links=document.createElement('div');
+  links.className='hud-links';
+  links.append($('dataBadge'),$('versionBadge'),...document.querySelectorAll('header a'));
+  $('tools').append(links);
+  $('heroes').querySelector('details').open=true;
+
+  for(const button of $('hudTabs').children)button.onclick=()=>{
+    autoPage=false;
+    showPage(button.dataset.page);
+  };
+  if(lastPreparation===undefined)showPage('equipment');
+  $('hudBrowser').onclick=async function(){
+    this.disabled=true;
+    const opened=await window.pywebview.api.hud('browser').catch(()=>false);
+    setTimeout(()=>this.disabled=false,800);
+    if(!opened)toast('无法打开浏览器，请访问 '+location.origin);
+  };
+  $('hudSize').onclick=()=>hudCommand(hudMode==='wide'?'panel':'wide');
+  $('hudFold').onclick=()=>hudCommand(hudMode==='compact'?expandedMode:'compact');
+  $('hudText').ondblclick=()=>$('hudFold').click();
+  $('hudHide').onclick=()=>window.pywebview.api.hud('hide');
+  $('hudExit').onclick=()=>window.close();
+  hudCommand('status');
+});
+
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
   headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   let data={};try{data=await r.json();}catch(e){data={};}
@@ -192,7 +532,7 @@ async function cellClick(i){
   renderBoard(await api('/api/board/mark',{index:i,reward:next}));}
 async function boardReset(){renderBoard(await api('/api/board/reset',{}));}
 async function shuffleAction(a){const d=await api('/api/shuffle/'+a,{});
-  alert(d.message+(d.releases?'\n下载：'+d.releases:''));refresh();}
+  (hudMode?toast:alert)(d.message+(d.releases?'\n下载：'+d.releases:''));refresh();}
 const dirty=new Set();
 const manualFields=['heroSel','goldInput','difficulty','chapter','lives','shopOffers','cand1','cand2','cand3','ownedSouvenirs','openingSouvenir','augmentTarget','routeSel'];
 function markDirty(id){dirty.add(id)}
@@ -208,9 +548,20 @@ async function submitSituation(){const patch={}, map={heroSel:'manual_hero_id',g
     patch[key]=key==='gold'?(v===''?null:+v):key==='shop_offers'?v.split(/[,，]/).map(s=>s.trim()).filter(Boolean):key==='manual_hero_id'?v:(v===''?(key==='lives'?-1:0):+v);}
   if(!Object.keys(patch).length){toast('没有待提交的手动修改');return;}
   await api('/api/manual',patch);clearDirty(Object.keys(map).filter(id=>dirty.has(id)));refresh();}
-async function resetRun(){await api('/api/reset',{});dirty.clear();toast('已重置新一局');refresh();}
+async function resetRun(){await api('/api/reset',{});autoPage=true;lastPreparation=undefined;craftTarget='';$('recipeTarget').value='';$('recipeAuto').hidden=true;dirty.clear();toast('已重置新一局，手选英雄会保留');refresh();}
 async function lockRoute(){await api('/api/manual',{locked_route:$('routeSel').value,opening_souvenir:$('openingSouvenir').value.trim()});clearDirty(['routeSel','openingSouvenir']);refresh();}
 async function unlockRoute(){await api('/api/manual',{locked_route:''});clearDirty(['routeSel']);refresh();}
+for(const button of $('buildPicker').querySelectorAll('button')){
+  button.onclick=async()=>{
+    if(button.getAttribute('aria-pressed')==='true')return;
+    const style=button.dataset.build;
+    await api('/api/manual',{build_style:style});
+    clearDirty(['routeSel']);
+    craftTarget='';$('recipeTarget').value='';$('recipeAuto').hidden=true;
+    await refresh();
+    toast(style==='auto'?(currentRoute.locked?'已恢复锁定战报，解锁后自动判断':'已恢复自动判断'):'已手选'+button.textContent+'，切回自动可恢复判断');
+  };
+}
 async function addAugment(name){name=(name||'').trim();if(!name)return;
   await api('/api/augment',{action:'add',name});$('augmentInput').value='';refresh();}
 async function removeAugment(name){
@@ -225,10 +576,32 @@ function itemBtn(i){const n=esc(i.name).replace(/'/g,"\\'");
   return `<button onclick="toggleItem('${n}',${i.manual?'true':'false'})">`+
     `${i.owned?'✓':'○'} ${esc(i.name)}${i.next?' ← 下一件':''}`+
     `${i.manual?'（已买，点取消）':i.owned?'（识别已拥有）':'（点标记已买）'}</button>`;}
-let routeOptionsKey='';
+let routeOptionsKey='',currentRoute={};
+function renderReport(){
+  const card=$('reportCard'),route=currentRoute;
+  const report=(route.reports||[]).find(r=>r.name===$('routeSel').value);
+  card.hidden=!report&&!route.error;
+  if(!report){delete card.dataset.key;card.textContent=route.error||'';return;}
+  const preview=report.name!==route.active_route;
+  const duration=Math.floor(report.seconds/60)+':'+String(report.seconds%60).padStart(2,'0');
+  const line=(label,list)=>`<div class="craft-row"><span>${label}</span><span>${esc(list.join('、'))}</span></div>`;
+  const content=`<div class="craft-title"><b>${preview?'预览 · 锁定后生效':'当前战报'}</b>`+
+    `<strong>难${report.difficulty} · ${duration}${report.ally?' · 队友位':''}</strong></div>`+
+    line('结算装备',report.final_items)+line('纪念品',report.souvenirs)+line('核心强化',report.augments.map((a,i)=>(i+1)+'. '+a))+
+    (report.outside_pool.length?`<div class="note">未列入本机英雄成品池，留意合成或特惠 · ${esc(report.outside_pool.join('、'))}</div>`:'')+
+    `<div class="note"><a target="_blank" rel="noopener noreferrer" href="https://midwaymadness.org/zh/publications/${encodeURIComponent(report.publication)}/">原战报 ↗</a> · Onyu1551 整理 · ${esc(route.as_of)}</div>`;
+  const key=report.publication+'|'+report.name+'|'+preview;
+  if(card.dataset.key!==key){card.innerHTML=content;card.dataset.key=key;}
+}
+$('routeSel').addEventListener('change',renderReport);
 function renderRoute(s,r){
   const route=r.route||{},order=r.buy_order;
-  $('routeStatus').innerHTML=!r.hero?'等待识别英雄…':
+  const build=route.build;
+  const manualBuild=s.build_style!=='auto';
+  $('reportControls').hidden=manualBuild;
+  $('routeStatus').innerHTML=build?
+    `<b class="craft-have">${esc(build.name)}</b> · ${manualBuild?'已手选，切回「自动」恢复判断。':'已自动识别，锁定下方战报可暂停自动切换。'}`:
+    !r.hero?'等待识别英雄…':
     route.locked?`🔒 已锁定路线「${esc(route.active_route)}」`+
       (route.opening_souvenir?` · 开局纪念品 ${esc(route.opening_souvenir)}`:''):
     route.suggested_route?`建议锁定路线「${esc(route.suggested_route)}」：${esc(route.suggested_reason)}`:
@@ -237,10 +610,19 @@ function renderRoute(s,r){
   if(key!==routeOptionsKey){routeOptionsKey=key;
     $('routeSel').innerHTML=(route.routes||[])
       .map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
-    if(route.locked)$('routeSel').value=route.locked_route;}
-  if(route.opening_souvenir)setIfClean('openingSouvenir',route.opening_souvenir);
+    clearDirty(['routeSel']);}
+  setIfClean('routeSel',build?(route.routes?.[0]||''):route.active_route);
+  currentRoute=route;
+  renderReport();
+  const active=build||(route.reports||[]).find(x=>x.name===route.active_route);
+  $('reportAugments').textContent=build?'优先强化 · '+build.skills.join(' / '):active?'当前战报强化 · '+active.augments.join(' / '):'';
+  $('souvenirBasis').textContent=build?'按本局流派排序，偏离流派的卡会保留原卡位供核对。':route.as_of?
+    '评分结合本英雄战报、持有搭配和剩余生命。同分时按效果选。搭档取自同套战报，分数不代表胜率。':
+    '分级和搭档基于内置数据与共现规则。';
+  setIfClean('openingSouvenir',s.opening_souvenir||'');
+  $('openingSouvenir').placeholder=route.opening_souvenir?'自动 · '+route.opening_souvenir:'可选填开局纪念品';
   $('buyOrder').innerHTML=!order?'<div class="note">暂无购买顺序（先识别英雄）</div>':
-    `<div class="note">购买顺序（${esc(order.route)} · 已拥有 ${order.owned_count}/${order.total}`+
+    `<div class="note">${build?'流派购买顺序':active?'按库存、商店和战报推算，章节仅供参考':'购买顺序'}（${esc(order.route)} · 已拥有 ${order.owned_count}/${order.total}`+
     `${order.chapter_inferred?' · 当前章为推断':''}）</div>`+
     order.chapters.map(c=>`<div class="rec ${c.current?'pick':''}">`+
       `<span class="name">第${c.chapter}章${c.current?'（当前）':''}</span>`+
@@ -252,11 +634,16 @@ function renderRoute(s,r){
       `<button onclick="removeItem('${esc(n).replace(/'/g,"\\'")}')">移除</button></div>`).join(''):
     '<div class="note">手动已拥有为空</div>';
   const cands=s.augment_candidates||[];
-  $('augmentCandidates').innerHTML=cands.some(Boolean)?
+  const targets=(active?.augments||[]).filter(a=>!r.owned_augments.includes(a));
+  $('augmentCandidates').innerHTML=(cands.some(Boolean)?
     '<div class="note">当前强化候选（点加入确认所选）：</div>'+cands.map((n,i)=>n?
       `<button onclick="addAugment('${esc(n).replace(/'/g,"\\'")}')">加入第${i+1}张「${esc(n)}」</button>`:
       `<span class="note">第${i+1}张未认清</span>`).join(''):
-    '<div class="note">当前无强化候选</div>';
+    '<div class="note">当前无强化候选</div>')+
+    (targets.length?'<div class="note">'+(build?'流派相关强化':'当前战报强化')+' · 选到后点此补录</div>'+
+      targets.map(a=>`<button data-boost="${esc(a)}">＋ ${esc(a)}</button>`).join(''):'');
+  for(const b of $('augmentCandidates').querySelectorAll('[data-boost]'))
+    b.onclick=()=>addAugment(b.dataset.boost);
   const owned=r.owned_augments||s.owned_augments||[];
   const prog=r.augment_progress||{},core=new Set(prog.core||[]);
   $('augmentProgress').textContent=owned.length?
@@ -295,12 +682,14 @@ async function toggleCore(name,core){
 async function saveAugmentTarget(){
   await api('/api/manual',{augment_target:+$('augmentTarget').value||0});clearDirty(['augmentTarget']);refresh();}
 async function pickHero(id){await api('/api/manual',{manual_hero_id:id});
-  $('heroSel').value=id;refresh();}
+  $('heroSel').value=id;clearDirty(['heroSel']);refresh();}
 async function startExtract(){
   const d=await api('/api/extract',{dota_path:$('dotaPath').value.trim()});
   renderExtract(d);refresh();}
 function renderExtract(ex){
   if(!ex)return;
+  $('extractBadge').hidden=!ex.running;
+  $('extractBadge').textContent=ex.running?(ex.message||'正在提取游戏数据'):'';
   const cat=ex.catalog||{};
   let html=cat.has_catalog?
     `已提取：装备 ${cat.items} · 纪念品 ${cat.souvenirs} · 强化 ${cat.augments}`+
@@ -332,54 +721,345 @@ function renderHeroOverview(heroes){
     if(!list.length)return '';
     return `<div class="rec"><span class="name">${tier}</span>`+list.map(h=>
       `<div class="reasons"><button onclick="pickHero('${h.id}')">${esc(h.name_zh)}</button>`+
-      ` ${esc((h.roles||[]).join('/'))} · 路线：${esc((h.routes[0]||{}).items?.join(' → ')||'—')}`+
-      `<br>热门纪念品：${esc((h.popular_souvenirs||[]).join('、'))}</div>`).join('')+'</div>';
+      ` ${esc((h.roles||[]).join('/'))} · ${h.routes[0]?.publication?h.routes.length+' 套高难战报 · 首套参考':'路线'} ${esc(h.routes[0]?.items?.join(' → ')||'—')}`+
+      `<br>${h.routes[0]?.publication?'战报纪念品':'热门纪念品'} · ${esc((h.popular_souvenirs||[]).join('、'))}</div>`).join('')+'</div>';
   }).join('');}
+function initHeroPicker(heroes){
+  const filters=$('heroFilters'), choices=$('heroChoices');
+  const roles=new Set(heroes.flatMap(h=>h.roles||[]));
+  for(const role of ['全部',...roles]){
+    const tab=document.createElement('button');
+    tab.textContent=role;
+    tab.onclick=()=>{
+      for(const b of filters.children)b.setAttribute('aria-pressed',String(b===tab));
+      choices.replaceChildren();
+      for(const h of heroes){
+        if(role!=='全部'&&!h.roles?.includes(role))continue;
+        const b=document.createElement('button');
+        b.textContent=h.name_zh;
+        b.title=(h.roles||[]).join(' · ');
+        b.onclick=async()=>{
+          await pickHero(h.id);
+          $('hudPage').scrollTop=0;
+          toast('已选择'+h.name_zh+'，可在「当前英雄」恢复自动识别');
+        };
+        choices.append(b);
+      }
+    };
+    filters.append(tab);
+  }
+  filters.firstElementChild.click();
+}
+let craftTarget='',catalogStamp='';
+function useTarget(name){
+  craftTarget=name.trim();
+  $('recipeTarget').value=craftTarget;
+  $('recipeAuto').hidden=!craftTarget;
+  refresh();
+  $('equipment').scrollIntoView({block:'start'});
+}
+$('recipeControls').onsubmit=e=>{e.preventDefault();useTarget($('recipeTarget').value)};
+$('recipeAuto').onclick=()=>useTarget('');
+$('equipment').addEventListener('click',e=>{
+  const choice=e.target.closest('button[data-craft]');
+  if(choice)useTarget(choice.dataset.craft);
+});
+function goldText(amount){return amount==null?'价格待确认':amount+' 金'}
+function partText(p){
+  return esc(p.name)+(p.count>1?' ×'+p.count:'');
+}
+function partList(parts){return parts.map(partText).join('、')}
+function variantText(p){
+  if(!p.options.length)return '';
+  return '<div class="note">可选配方（任选一种）</div>'+
+    p.options.map((group,i)=>'<div class="note">'+(i+1)+'. '+group.map(esc).join(' + ')+'</div>').join('');
+}
+function treeHtml(p,reference=false){
+  if(!p.parts.length)return '';
+  return variantText(p)+'<ul>'+p.parts.map(x=>{
+    const label=reference?(x.parts.length?'合成件':'散件'):x.owned?'✓ 已有':x.parts.length?(x.remaining===0?'可合成':'需合成'):'待购';
+    return '<li><div><span class="'+(x.owned?'craft-have':'')+'">'+label+' · '+esc(x.name)+
+      (!x.owned&&x.in_shop?' <em class="craft-sale">在售</em>':'')+'</span><span>'+
+      (x.owned?'':goldText(x.remaining))+'</span></div>'+treeHtml(x,reference)+'</li>';
+  }).join('')+'</ul>';
+}
+function craftHtml(p,gold,direct){
+  const status=p.owned?'已拥有':p.ready?'材料已齐，可合成':'补齐需 '+goldText(p.remaining);
+  let html='<div class="craft-title"><b>'+esc(p.name)+'</b><strong>'+status+'</strong></div>';
+  if(p.owned)return html+'<div class="note">合成所需</div>'+p.options.map(g=>g.map(esc).join(' + ')).join('<br>或 ');
+  const balance=p.shortfall==null?'':p.shortfall>0?' · 还差 '+p.shortfall+' 金':' · 金币足够';
+  html+='<div class="note">成品 '+goldText(p.price)+balance+'</div>';
+  if(p.estimate)html+='<div class="warn">标价与散件合计不同，按缺件估算，请核对商店。</div>';
+  if(p.parts.some(x=>x.parts.length)){
+    html+='<div class="reasons">合成 · '+p.parts.map(x=>esc(x.name)).join(' + ')+'</div>';
+  }
+  const row=(label,content)=>'<div class="craft-row"><span>'+label+'</span><div>'+content+'</div></div>';
+  if(p.used.length)html+=row('已有','<span class="craft-have">✓ '+partList(p.used)+'</span>');
+  if(p.missing.length)html+=row('缺件',p.missing.map(x=>
+    '<span class="craft-part '+(x.in_shop?'craft-sale':'')+'">'+partText(x)+' <small>'+goldText(x.price)+(x.count>1?'/件':'')+'</small>'+(x.in_shop?' 在售':'')+'</span>').join(' '));
+  if(p.next&&!direct){
+    const n=p.next, diff=n.cost!=null&&gold!=null?n.cost-gold:null;
+    const note=diff==null?'':diff>0?' · 差 '+diff+' 金':' · 买得起';
+    html+='<div class="craft-action"><b>'+(n.in_shop?'在售优先':'优先找')+' · '+esc(n.name)+'</b>　'+goldText(n.cost)+note+'</div>';
+  }
+  return html;
+}
+function renderBuildSignal(s,r,paused){
+  const el=$('buildSignal'), d=r.route.decision||{};
+  el.hidden=!r.hero||s.build_style!=='auto'||!d.reason;
+  if(el.hidden)return;
+  const label={physical:'物理',magic:'法系'};
+  const waiting=['pending','holding','paused','leaning'].includes(d.status);
+  const headline=d.style?'自动 · '+label[d.style]:d.status==='locked'?'固定路线':'自动 · 观察中';
+  const sides=d.style==='magic'?['magic','physical']:['physical','magic'];
+  const reasons=sides.map(key=>{
+    const list=d.evidence?.[key]||[];
+    if(!list.length)return '';
+    const prefix=key===d.style?(d.status==='pending'?'原方向 ':'依据 '):label[key]+'倾向 ';
+    return prefix+list.slice(0,2).map(x=>x.name).join('、');
+  }).filter(Boolean);
+  if(d.status!=='active'||!reasons.length)reasons.unshift(d.reason);
+  if(paused&&s.last_screen_at&&d.status!=='locked')reasons.unshift('上次画面');
+  el.dataset.wait=String(waiting);
+  const html='<b>'+esc(headline)+'</b>'+esc(reasons.join(' · '));
+  if(el.innerHTML!==html)el.innerHTML=html;
+}
+function gameLabels(text,guide){
+  for(const [name,alias] of Object.entries(guide.game_names||{})){
+    if(name!==alias)text=text.replaceAll(name,alias);
+  }
+  return text;
+}
+function renderGuide(s,r,paused){
+  const g=r.guide||{}, cards=['souvenir','augment'].includes(s.scene);
+  const build=r.route.build;
+  $('buildPicker').hidden=!r.hero;
+  for(const b of $('buildPicker').querySelectorAll('button'))
+    b.setAttribute('aria-pressed',String(b.dataset.build===s.build_style));
+  renderBuildSignal(s,r,paused);
+  const action=$('guideAction'), more=$('guideMore');
+  const stale=paused&&['shop','souvenir','augment'].includes(s.scene);
+  action.hidden=!g.action||(!cards&&!!craftTarget);
+  action.querySelector('b').textContent=(stale?'上次画面 · ':'')+g.action;
+  action.querySelector('span').textContent=gameLabels(g.reason||'',g);
+  const rows=[['主力技能',build?.skills.join(' / ')],
+    ...(g.priorities||[]).map((p,i)=>[i?'':'已选搭配',p]),['路线外',g.alternative],
+    ['未加权',g.ignored?.length?g.ignored.join('、')+' 与当前流派不符':''],
+    ['清怪',g.wave],['首领',g.boss],
+    ['纪念品',g.souvenirs?.map(n=>g.game_names?.[n]||n).join(' / ')],
+    [build?'优先强化':'战报强化',g.augments?.join(' / ')]].filter(([,value])=>value);
+  more.hidden=!rows.length;
+  $('runGuide').hidden=more.hidden&&(action.hidden||action.parentNode!==$('runGuide'));
+  $('guideRows').innerHTML=rows.map(([key,value])=>'<b>'+key+'</b><span>'+esc(gameLabels(value,g))+'</span>').join('');
+  const focus=[...(g.priorities||[])];
+  if(g.ignored?.length)focus.push('当前流派未加权 · '+g.ignored.join('、'));
+  $('souvenirFocus').hidden=!focus.length;
+  $('souvenirFocus').innerHTML=focus.map(p=>'<div>'+esc(gameLabels(p,g))+'</div>').join('');
+}
+function renderCrafting(s,r){
+  const top=r.items.find(i=>i.in_route);
+  const plan=craftTarget?r.selected_plan:r.craft_focus||top?.plan;
+  const direct=!craftTarget&&top?.name===plan?.name&&top?.can_buy_direct&&!plan?.used.length&&
+    (top.in_shop||!plan?.next?.in_shop);
+  $('buyNow').innerHTML=plan?craftHtml(plan,s.gold,direct):craftTarget?
+    '<b>'+esc(craftTarget)+'</b><br>暂无完整配方。请从候选装备中选择，或在「识别」页更新本地数据。':
+    top?'<b>'+esc(top.name)+'</b> · '+goldText(top.cost||null)+'<br>未读取到配方，按成品价显示。':
+    r.route.build&&!r.route.build.items.length?'当前英雄池缺少对应装备，可切换流派。':
+    r.hero?'路线装备已买齐，可查找其他合成目标。':'等待识别英雄，也可直接查配方。';
+  if(craftTarget&&r.route.build&&!r.route.build.items.includes(craftTarget))
+    $('buyNow').insertAdjacentHTML('afterbegin','<div class="warn">手选配方在当前流派清单外，点「跟随推荐」可恢复。</div>');
+  if(plan&&(s.recognition?.unknowns||[]).some(k=>k.startsWith('inventory:'))){
+    $('buyNow').insertAdjacentHTML('beforeend','<div class="warn">部分装备未认清，按最近确认的库存计算。</div>');
+  }
+  if(plan&&!craftTarget){
+    const outside=!r.items.some(i=>i.in_route&&i.name===plan.name);
+    if(outside)$('buyNow').insertAdjacentHTML('beforeend','<div class="note">由现有散件推荐 · 路线外升级</div>');
+  }
+  $('craftDetails').hidden=!plan?.parts.length;
+  $('craftTree').innerHTML=plan?treeHtml(plan,plan.owned):'';
+  const upgrades=r.items.filter(i=>i.in_route&&i.plan?.used.length).map(i=>i.plan).concat(r.upgrades)
+    .sort((a,b)=>(a.remaining??Infinity)-(b.remaining??Infinity));
+  $('upgradeGroup').hidden=!upgrades.length;
+  $('upgradeList').innerHTML=upgrades.map(p=>'<button data-craft="'+esc(p.name)+'">'+esc(p.name)+
+    ' · '+(p.ready?'可合成':'需 '+goldText(p.remaining))+'<small>已有 '+partList(p.used)+'</small></button>').join('');
+  $('items').innerHTML=r.items.map(i=>{
+    const p=i.plan,link=p?'<button class="craft-link" data-craft="'+esc(i.name)+'">看合成</button>':'';
+    const price=p?(p.ready?'可合成':'补齐 '+goldText(p.remaining)):goldText(i.cost||null);
+    const parts=p?.parts.length?'<div class="reasons">合成 · '+p.parts.map(x=>
+      x.owned?'<span class="craft-have">✓ '+esc(x.name)+'</span>':esc(x.name)).join(' + ')+'</div>':'';
+    return '<div class="rec"><div class="craft-title"><span class="name">'+esc(i.name)+(i.in_shop?' · 在售':'')+
+      '</span><span class="craft-price">'+price+' '+link+'</span></div>'+parts+
+      '<div class="reasons">'+i.reasons.map(esc).join('；')+'</div></div>';
+  }).join('')||'<div class="note">暂无购买建议</div>';
+}
+function setItemOptions(meta){
+  $('itemList').innerHTML=(meta.items||[]).map(s=>'<option value="'+esc(s)+'">').join('');
+  $('craftable').innerHTML=(meta.craftable||[]).map(s=>'<option value="'+esc(s)+'">').join('');
+}
+let talentMeta, talentPoints, talentKey='', lastPreparation;
+function initTalents(meta){
+  talentMeta=meta;
+  const select=$('talentBudget');
+  let stored=null;
+  try{stored=localStorage.getItem('talentPoints')}catch{}
+  const saved=stored!==null&&Number.isInteger(+stored)&&+stored>=0&&+stored<=meta.total;
+  talentPoints=saved?+stored:meta.default;
+  for(let i=0;i<=meta.total;i++)select.add(new Option(i+' 点',i));
+  select.value=talentPoints;
+  $('talentHint').textContent=(saved?'上次设置 ':'默认预览 ')+talentPoints+' 点，请按游戏里的总点数调整。';
+  function change(points){
+    talentPoints=Math.max(0,Math.min(meta.total,points));
+    select.value=talentPoints;
+    try{localStorage.setItem('talentPoints',String(talentPoints))}catch{}
+    $('talentHint').textContent='按总点数规划，已点过其他分支时可先在游戏内重置。';
+    refresh();
+  }
+  select.onchange=()=>change(+select.value);
+  for(const b of document.querySelectorAll('[data-delta]'))
+    b.onclick=()=>change(talentPoints+Number(b.dataset.delta));
+  const inspect=e=>{
+    if(e.target.dataset.info)$('talentInfo').textContent=e.target.dataset.info;
+  };
+  $('talentTree').onmouseover=inspect;
+  $('talentTree').onclick=inspect;
+  $('talentTree').onfocusin=inspect;
+}
+function renderTalents(s,r){
+  const preparing=s.scene==='unknown'&&!s.hero_level&&!s.chapter&&!r.owned_items.length;
+  if(autoPage&&document.body.classList.contains('desktop')&&lastPreparation!==preparing){
+    showPage(preparing?'talents':'equipment');
+    lastPreparation=preparing;
+  }
+  const plan=r.talents;
+  const picking=!r.hero&&document.body.classList.contains('desktop');
+  document.body.classList.toggle('picking',picking);
+  $('heroPicker').hidden=!picking;
+  $('talentSummary').hidden=picking;
+  const key=[r.hero?.id,talentPoints,plan?.style,s.build_style,r.route.build?.build].join('|');
+  if(!talentMeta||talentKey===key)return;
+  talentKey=key;
+  $('talentPlan').hidden=!plan;
+  $('talentStyle').textContent=plan?r.hero.name_zh+' · '+plan.style:'';
+  $('talentUsed').textContent=plan?'方案用点 '+plan.spent+'/'+plan.points:'';
+  if(!plan){
+    $('talentSummary').textContent=r.hero?'当前英雄暂时没有加点方案。':'请在上方「当前英雄」选择本局英雄，或等待头像识别。';
+    return;
+  }
+  const next=plan.next_node;
+  const hint=next?'下一格 · '+next.row+' 第'+next.column+'格 '+next.label+'，还差 '+next.need+' 点':'全部节点已规划';
+  const first=plan.steps.slice(0,3).map(step=>step.row+'至第'+step.last+'格').join(' → ');
+  $('talentSummary').innerHTML=(first?'<b class="craft-have">'+esc(first)+(plan.steps.length>3?' …':'')+'</b><br>':'')+
+    esc(plan.reason)+'<div id="talentNext">'+esc(hint)+'</div>';
+  $('talentTree').innerHTML=Object.entries(talentMeta.tree).map(([name,nodes])=>{
+    const count=plan.counts[name];
+    const buttons=nodes.map(({label,cost},i)=>{
+      const status=i<count?'take':next?.row===name&&next.column===i+1?'next':'';
+      const info=name+' 第'+(i+1)+'格 · '+label+' · '+cost+' 点';
+      return '<button class="'+status+'" data-info="'+esc(info)+'" aria-label="'+esc(info+(status==='take'?' 推荐':status==='next'?' 下一格':''))+'">'+cost+'</button>';
+    }).join('');
+    return '<span>'+esc(name)+'</span>'+buttons+'<b>'+count+'</b>';
+  }).join('');
+  $('talentInfo').textContent='点任一格查看效果。'+(next?'金色边框为下一格。':'');
+  $('talentSteps').innerHTML=plan.steps.map(step=>{
+    const cols=step.first===step.last?step.first:step.first+'–'+step.last;
+    return '<li><small>累计 '+step.spent+' 点</small><b>'+esc(step.row)+' '+cols+' 格</b> · '+esc(step.label)+'</li>';
+  }).join('');
+  $('talentOrder').hidden=!plan.steps.length;
+}
 async function refresh(){
-  const d=await api('/api/state');const s=d.state,r=d.recommendations;
+  if(!talentMeta)return;
+  const target=craftTarget, points=talentPoints;
+  const d=await api('/api/state?points='+points+(target?'&target='+encodeURIComponent(target):''));
+  if(target!==craftTarget||points!==talentPoints)return;
+  const s=d.state,r=d.recommendations;
+  const stamp=d.extract?.catalog?.extracted_at||'';
+  if(stamp&&stamp!==catalogStamp){
+    setItemOptions(await api('/api/meta'));
+    catalogStamp=stamp;
+    if(target!==craftTarget||points!==talentPoints)return;
+  }
   const scr=d.screen||{},rec=s.recognition||{};
-  const screenState=scr.running?'屏幕采集中':(scr.last_error&&scr.last_error.includes('前台')?'等待游戏前台':scr.last_error?'采集异常':'屏幕采集未启动');
-  $('screenBadge').textContent=`${screenState}${scr.frames?` · ${scr.frames} 帧`:''}${scr.processing_ms?` · ${scr.processing_ms}ms`:''}`;
-  $('screenBadge').className='badge'+(scr.running?' on':scr.last_error?' warn':'');
-  $('sceneBadge').textContent=`场景 ${s.scene||'unknown'} · 置信度 ${rec.scene_confidence??'—'}`;
+  $('extractButton').disabled=!!(scr.starting||d.extract?.running);
+  $('extractButton').textContent=scr.starting?'等待模板加载':d.extract?.running?'提取中…':'提取游戏数据';
+  const screenState=scr.starting?'正在加载识别模板…':!scr.running?(scr.last_error||'屏幕采集未启动'):scr.last_error?
+    (/切回|前台/.test(scr.last_error)?'显示上次结果 · 切回游戏恢复识别':scr.last_error):'屏幕采集中';
+  const desktop=document.body.classList.contains('desktop');
+  const stats=[scr.frames&&scr.frames+' 帧',scr.processing_ms&&scr.processing_ms+'ms'].filter(Boolean).join(' · ');
+  $('screenBadge').textContent=desktop||!stats?screenState:screenState+' · '+stats;
+  $('screenBadge').className='badge'+(scr.last_error?(/等待 Dota/.test(scr.last_error)?'':' warn'):scr.running?' on':'');
+  $('screenBadge').title=stats;
+  const scenes={combat:'战斗',shop:'商店',souvenir:'纪念品',augment:'强化',unknown:'待识别'};
+  $('sceneBadge').hidden=desktop&&s.scene==='unknown';
+  $('sceneBadge').textContent=(scenes[s.scene]||'待识别')+(desktop?'':' · 置信度 '+(rec.scene_confidence??'—'));
+  $('heroBadge').hidden=desktop&&!s.hero_level;
+  $('goldBadge').hidden=desktop&&s.gold==null;
+  $('lifeBadge').hidden=desktop&&!(s.lives>=0);
   $('recognition').innerHTML=
+    (stats?esc(stats)+'<br>':'')+
     `模板计数：${esc(JSON.stringify(scr.templates||{}))}<br>`+
     `未知项：${esc((rec.unknowns||[]).join('、')||'无')}<br>`+
     `置信度：${esc(Object.entries(rec.confidences||{}).map(([k,v])=>k+'='+v).join(' '))}`+
     (scr.last_error?`<br><span class="warn">${esc(scr.last_error)}</span>`:'');
-  $('heroBadge').textContent=r.hero?`${r.hero.name_zh} · ${r.hero.tier} · Lv${s.hero_level||'?'}`:'未识别英雄';
+  $('heroBadge').textContent=desktop?'Lv'+s.hero_level:r.hero?`${r.hero.name_zh} · ${r.hero.tier} · Lv${s.hero_level||'?'}`:'未识别英雄';
   const manualHero=s.manual_hero_id||'';
+  const conflict=manualHero&&s.hero_id&&manualHero!==s.hero_id;
+  $('heroConflict').hidden=!conflict;
+  if(conflict){
+    const detected=Array.from($('heroQuick').options).find(opt=>opt.value===s.hero_id);
+    $('heroConflict').querySelector('span').textContent='识别到 '+(detected?.text||s.hero_id)+'，当前使用手动英雄';
+  }
   setIfClean('heroQuick',manualHero);
   setIfClean('heroSel',manualHero);
-  $('heroNow').innerHTML=r.hero?`<b>${esc(r.hero.name_zh)}</b> · ${esc(r.hero.tier||'—')} · ${esc((r.hero.roles||[]).join(' / '))}${manualHero?' <span class="hero-chip">手动指定</span>':' <span class="hero-chip">屏幕识别</span>'}`:'等待识别英雄，或在左侧直接选择';
-  const topItem=(r.items||[]).find(i=>i.in_route&&i.in_shop&&i.affordable)|| (r.items||[]).find(i=>i.in_route&&i.in_shop)|| (r.items||[]).find(i=>i.in_route&&i.affordable)|| (r.items||[]).find(i=>i.in_route)|| (r.items||[])[0];
-  $('buyNow').innerHTML=topItem?`<b>${topItem.in_shop?'当前商店优先':'下一步目标'} · ${esc(topItem.name)}</b>　${topItem.cost?`${topItem.cost} 金${s.gold==null?'':s.gold>=topItem.cost?' · 可购买':` · 还差 ${topItem.cost-s.gold}`}`:'价格未知'}<br><span class="note">${esc((topItem.reasons||[])[0]||'按路线顺序推荐')}</span>`:'选择英雄后显示当前优先购买建议。';
+  $('heroCaption').textContent=r.hero?(manualHero?'手动指定':'屏幕识别'):'自动识别';
+  $('heroNow').innerHTML=r.hero?
+    (manualHero?'':'<b>'+esc(r.hero.name_zh)+' · '+esc(r.hero.tier||'—')+'</b> · ')+esc((r.hero.roles||[]).join(' / ')):
+    '使用无边框窗口，将 Dota 2 切到前台。';
+  renderTalents(s,r);
+  renderGuide(s,r,scr.last_error||s.screen_age_sec>3);
+  renderCrafting(s,r);
   for(let i=0;i<3;i++)setIfClean('cand'+(i+1),(s.souvenir_candidates||[])[i]||'');
-  setIfClean('ownedSouvenirs',(s.owned_souvenirs||[]).join(', '));
-  if(s.opening_souvenir)setIfClean('openingSouvenir',s.opening_souvenir);
+  setIfClean('ownedSouvenirs',(s.manual_souvenirs||[]).join(', '));
   setIfClean('goldInput',s.gold??'');
-  setIfClean('difficulty',s.difficulty||'');
-  setIfClean('chapter',s.chapter||'');
-  setIfClean('lives',s.lives>=0?s.lives:'');
+  for(const key of ['difficulty','chapter','lives']){
+    setIfClean(key,s.manual_status[key]??'');
+    $(key).placeholder=s.screen_status[key]==null?'自动识别':'自动 · '+s.screen_status[key];
+  }
+  $('lifeBadge').textContent='生命 '+(s.lives>=0?s.lives:'—')+(s.manual_status.lives!=null?' · 手动':'');
+  $('stageBadge').hidden=!s.chapter&&!s.difficulty;
+  $('stageBadge').textContent=[s.chapter?'关卡 '+s.chapter+(s.round_no?'-'+s.round_no:''):'',s.difficulty?'难度 '+s.difficulty:''].filter(Boolean).join(' · ');
   setIfClean('shopOffers',(s.shop_offers||[]).join(', '));
   renderSamples(d.samples);
   renderExtract(d.extract);
   $('goldBadge').textContent='金币 '+(s.gold??'?');
-  $('dataBadge').textContent=`数据 ${r.data_patch} · ${r.data_generated_at}`;
-  $('owned').textContent='已拥有：'+(r.owned_items.join('、')||'无');
-  $('items').innerHTML=recHtml(r.items,'name');
+  $('dataBadge').textContent=r.route?.as_of?`高难战报 · ${r.route.as_of}`:`数据 ${r.data_patch} · ${r.data_generated_at}`;
+  const holdingText=(names,automatic,unknown)=>{
+    const list=names.map(n=>automatic.includes(n)?n:n+'（补录）');
+    if(unknown)list.push('部分待确认');
+    return list.join(' · ')||(s.screen_age_sec==null?'等待画面':'暂未识别到');
+  };
+  const pending=rec.unknowns||[];
+  $('liveItems').textContent=holdingText(r.owned_items,r.owned_items.slice(0,s.items_internal.length),pending.some(k=>k.startsWith('inventory:')));
+  $('liveSouvenirs').textContent=gameLabels(holdingText(s.owned_souvenirs,s.screen_souvenirs,pending.some(k=>k.startsWith('owned:'))),r.guide);
+  $('owned').textContent=s.manual_items.length?'手动补录装备 · '+s.manual_items.join('、'):'';
   $('augments').innerHTML=recHtml(r.augments,'ability');
   const cmp=r.souvenir_compare||{};
-  $('souvenirCompare').innerHTML=(cmp.slots||[]).length?
-    '并排对比（按卡位）：'+cmp.slots.map(s=>s.unrecognized?
-      `第${s.slot}张 未认清`:
-      `第${s.slot}张 ${s.pick?'★':''}${esc(s.name)}${s.tier?'['+s.tier+']':''}(${s.score})`+
-      ((s.partners||[]).length?' 搭档:'+esc(s.partners.join('/')):'')).join(' ｜ ')+
-    (cmp.coverage_note?`<br><span class="warn">⚠ ${esc(cmp.coverage_note)}</span>`:''):'';
-  $('souvenirs').innerHTML=(r.souvenirs||[]).length?
-    (r.souvenirs||[]).map(x=>`<div class="rec ${x.pick?'pick':''}"><span class="score">${x.score}</span><span class="name">${x.pick?'★ ':''}${esc(x.name)}</span><div class="reasons">${(x.reasons||[]).map(esc).join('；')}</div><button data-souvenir="${esc(x.name)}">确认已选</button></div>`).join(''):
-    '<div class="note">暂无（先识别/选择英雄）</div>';
-  document.querySelectorAll('[data-souvenir]').forEach(b=>b.onclick=async()=>{await api('/api/souvenir',{name:b.dataset.souvenir});toast('已加入纪念品');refresh();});
+  $('souvenirCompare').textContent=cmp.slots?.length?cmp.hint.join(' · '):'';
+  $('souvenirs').innerHTML=(cmp.slots||[]).map(x=>{
+    if(x.unrecognized)return `<div class="rec note">第 ${x.slot} 张 · 未认清，可在上方补录</div>`;
+    const tags=[...(x.skills||[]),...(x.tags||[])].join(' / '), partners=(x.partners||[]).slice(0,2).join('、');
+    return `<div class="rec ${x.pick?'pick':''}"><span class="score">${x.known?x.score+' 分':'未收录'}</span>`+
+      `<span class="name">第 ${x.slot} 张 · ${x.pick?'★ ':''}${esc(x.game_name||x.name)} ${esc(x.tier||'')}</span>`+
+      `<div class="reasons">${(x.reasons||[]).map(esc).join(' · ')}</div>`+
+      `<div class="reasons">${esc([tags,partners&&'搭档 '+partners].filter(Boolean).join(' · '))}</div>`+
+      `<button data-souvenir="${esc(x.name)}">确认已选第 ${x.slot} 张</button></div>`;
+  }).join('')||'<div class="note">等待选卡，也可手动填写候选。</div>';
+  document.querySelectorAll('[data-souvenir]').forEach(b=>b.onclick=async()=>{
+    const result=await api('/api/souvenir',{name:b.dataset.souvenir});
+    const g=result.recommendations.guide;
+    const change=g.priorities.find(line=>line.startsWith(b.dataset.souvenir+' → '));
+    toast(gameLabels(change||'已登记 '+b.dataset.souvenir,g));
+    refresh();
+  });
   $('gaps').textContent=(r.team_gaps||[]).join('；');
   renderRoute(s,r);
   const sh=d.shuffle;
@@ -389,13 +1069,15 @@ async function refresh(){
 }
 async function init(){
   const meta=await api('/api/meta');
-  const heroOptions='<option value="">（跟随屏幕识别）</option>'+meta.heroes
+  initTalents(meta.talents);
+  const heroOptions='<option value="">跟随屏幕识别</option>'+meta.heroes
     .map(h=>`<option value="${esc(h.id)}">${esc(h.name_zh)} · ${esc(h.tier||'')}</option>`).join('');
   $('heroSel').innerHTML=heroOptions;$('heroQuick').innerHTML=heroOptions;
   $('heroQuick').addEventListener('change',e=>pickHero(e.target.value));
   $('souvenirList').innerHTML=meta.souvenirs.map(s=>`<option value="${esc(s)}">`).join('');
-  $('itemList').innerHTML=(meta.items||[]).map(s=>`<option value="${esc(s)}">`).join('');
+  setItemOptions(meta);
   renderHeroOverview(meta.heroes||[]);
+  initHeroPicker(meta.heroes);
   $('versionBadge').textContent='版本 v'+(meta.version||'?');
   fetch('https://api.github.com/repos/TogetherGGXie/MidwayHud/releases/latest')
     .then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.tag_name||!meta.version)return;
@@ -403,7 +1085,13 @@ async function init(){
       const a=v(d.tag_name),b=v(meta.version), newer=a[0]>b[0]||a[0]===b[0]&&(a[1]>b[1]||a[1]===b[1]&&a[2]>b[2]);
       if(newer)$('versionBadge').innerHTML='有新版 '+esc(d.tag_name)+' <a href="'+esc(d.html_url)+'" target="_blank">下载↗</a>';})
     .catch(()=>{});
-  wireDirty();refresh().catch(()=>{});setInterval(()=>refresh().catch(()=>{}),2000);
+  wireDirty();
+  async function poll(){
+    try{if(hudMode==='compact')await refreshCompact();else await refresh();}
+    catch(e){$('screenBadge').textContent='连接中断，正在重试…';}
+    setTimeout(poll,hudMode==='compact'?500:hudMode?1000:2000);
+  }
+  poll();
 }
 init();
 </script>

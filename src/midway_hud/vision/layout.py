@@ -1,11 +1,4 @@
-"""ROI 布局：相对坐标 profile（16:9 基准）。
-
-数值于 2026-12-21 按用户 4K 无边框（150% 缩放）实机样本校准；
-inventory/gold 样本不可见，仍为未校准估算。校准方法见 README
-「校准流程」：--capture-sample 存图后对照调整 config.json 的
-roi_overrides（键为 ROI 名，值为 [x, y, w, h] 相对坐标 0-1），
-无需改代码。
-"""
+"""按 3840×2160 实机画面标定的 16:9 布局，可通过 roi_overrides 覆盖。"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -35,31 +28,29 @@ class ROI:
         return frame.crop(*self.to_pixels(frame))
 
 
-def _grid(x0: float, y0: float, cell_w: float, cell_h: float,
-          gap_x: float, gap_y: float, cols: int, count: int) -> list[ROI]:
-    rois = []
-    for i in range(count):
-        col, row = i % cols, i // cols
-        rois.append(ROI(x0 + col * (cell_w + gap_x),
-                        y0 + row * (cell_h + gap_y), cell_w, cell_h))
-    return rois
+def _hud(x: int, y: int, w: int, h: int) -> ROI:
+    """在基准分辨率定义区域，避免逐列累积舍入误差。"""
+    return ROI(x / 3840, y / 2160, w / 3840, h / 2160)
 
 
 def default_layout() -> dict[str, ROI]:
-    """实机校准布局（2026-12-21，4K 无边框 150% 缩放样本，相对坐标）。
-
-    实测要点：本模式无底部 HUD（无小地图/装备栏/金币常驻区）；
-    队伍头像在顶部，第一格为自己英雄。商店为右侧大面板，3 列
-    目标装备 + 每列组件行；选纪念品/选强化为底部绿卡面板，
-    样本均为 2 张卡（第 3 槽为兼容保留位，位置未实测）。
-    inventory/gold 样本中不可见，ROI 为旧估算、**未校准**，
-    识别结果不可信，勿据此推荐。
-    """
+    """队伍栏首个头像，底部 6 个主槽和 3 个背包槽，右下角金币栏。"""
     layout: dict[str, ROI] = {
-        # 顶部队伍头像第一格（自己英雄），实测
-        "hero_portrait": ROI(0.125, 0.008, 0.082, 0.082),
-        # 未校准（样本不可见）：金币/装备栏旧估算保留
-        "gold": ROI(0.598, 0.938, 0.078, 0.034),
+        "hero_portrait": _hud(323, 11, 198, 126),
+        # 紧凑队伍栏。底部技能和等级随装备栏反向移动。
+        "compact_ability": _hud(1583, 1891, 106, 106),
+        "compact_ability_wide": _hud(1491, 1891, 100, 100),
+        # 单个已持有纪念品的居中位置。每新增一件，整排左移半格。
+        "owned_souvenir_center": _hud(3096, 2024, 88, 88),
+        "stage_round": _hud(1955, 10, 22, 29),
+        "stage_chapter": _hud(1926, 10, 22, 29),
+        "next_chapter": _hud(1976, 141, 16, 27),
+        "next_round": _hud(1999, 141, 16, 27),
+        "chapter": _hud(1861, 10, 27, 29),
+        "difficulty": _hud(42, 126, 27, 36),
+        "hero_level": _hud(1086, 2093, 48, 38),
+        "life_shields": _hud(374, 119, 96, 26),
+        "gold": _hud(3490, 2060, 305, 70),
         # 场景锚点区（可选锚点模板 anchors/<scene>.png）
         "shop_anchor": ROI(0.215, 0.115, 0.785, 0.885),
         "souvenir_anchor": ROI(0.510, 0.415, 0.480, 0.585),
@@ -70,11 +61,25 @@ def default_layout() -> dict[str, ROI]:
         "souvenir_panel": ROI(0.500, 0.400, 0.500, 0.600),
         "augment_panel": ROI(0.500, 0.400, 0.500, 0.600),
     }
-    # 装备栏（未校准，样本不可见）：6 主槽 + 3 背包槽旧估算
-    main = _grid(0.572, 0.828, 0.036, 0.048, 0.003, 0.004, 3, 6)
-    backpack = _grid(0.692, 0.828, 0.026, 0.034, 0.003, 0.004, 1, 3)
-    for i, roi in enumerate(main + backpack):
-        layout[f"inventory_{i}"] = roi
+    for i in range(4):
+        layout[f"compact_hero_{i}"] = _hud(322 + i * 150, 14, 148, 88)
+        layout[f"compact_lives_{i}"] = _hud(344 + i * 150, 90, 96, 26)
+    for i, x in enumerate((935, 1539, 2144)):
+        layout[f"compact_shop_{i}"] = _hud(x, 368, 154, 112)
+        layout[f"shop_pin_{i}"] = _hud(x + 71, 295, 10, 46)
+        layout[f"component_column_{i}"] = _hud(765 + 604 * i, 570, 125, 1080)
+    # 图标内框，不含相邻槽的边缘与按键标记。
+    for i in range(9):
+        row, col = divmod(i, 3)
+        y, height = (2081, 62) if row == 2 else (1887 + row * 96, 89)
+        layout[f"inventory_{i}"] = _hud(2244 + col * 132, y, 121, height)
+        if row == 2:
+            # 图标上下被裁掉，按原比例取中心，与物品模板的中心区域对齐。
+            layout[f"backpack_{i}"] = _hud(2251 + col * 132, 2074, 104, 76)
+    # 奖励事件的三张水平卡，与旧版下方两张大卡共存。
+    for i, cx in enumerate((1609, 2241, 2870)):
+        layout[f"reward_{i}"] = _hud(cx - 52, 662, 104, 104)
+        layout[f"reward_panel_{i}"] = _hud(cx - 245, 1050, 490, 300)
     # 商店：shop_0..2 为 3 列目标装备大图标（实测）
     for i, x in enumerate((0.364, 0.601, 0.835)):
         layout[f"shop_{i}"] = ROI(x, 0.253, 0.062, 0.085)

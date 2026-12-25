@@ -70,10 +70,29 @@ def merge_catalog(data: dict, catalog: dict,
     # 同名普通物品与活动古董以英雄池中的版本为准，保留两种 ID 的映射。
     pool_ids = {item for hero in cat_heroes.values()
                 for item in hero.get("pool_items", [])}
+    # 活动散件可能不在成品池，同名中立物品的价格为 0。优先可购买的活动版。
+    def preferred_id(key):
+        return (key in pool_ids, bool(cat_items[key].get("cost")),
+                key.startswith("item_dc_"))
+
+    def display_name(key, record):
+        name = record.get("name_zh") or record.get("name_en") or key
+        base, _, level = key.rpartition("_")
+        if level.isdigit() and base in cat_items and not key.startswith("item_recipe_"):
+            original = cat_items[base]
+            if name == (original.get("name_zh") or original.get("name_en")):
+                return f"{name}（{level}级）"
+        if key.startswith("item_recipe_"):
+            product = cat_items.get("item_" + key.removeprefix("item_recipe_"), {})
+            target = product.get("name_zh") or product.get("name_en")
+            if target and (name == target or name == key):
+                return f"图纸（{target}）"
+        return name
+
     by_display = {}
     for internal, record in cat_items.items():
-        name = record.get("name_zh")
-        if name and (name not in by_display or internal in pool_ids):
+        name = display_name(internal, record)
+        if name not in by_display or preferred_id(internal) > preferred_id(by_display[name]):
             by_display[name] = internal
     aliases = {}
     # ---- 装备
@@ -87,7 +106,8 @@ def merge_catalog(data: dict, catalog: dict,
     for name, meta in merged["items"].items():
         hit = None
         preferred = by_display.get(name)
-        if preferred in pool_ids and meta.get("internal") not in pool_ids:
+        if preferred and (meta.get("internal") not in cat_items or
+                          preferred_id(preferred) > preferred_id(meta["internal"])):
             hit = (preferred, cat_items[preferred])
         elif meta.get("internal") in cat_items:
             hit = (meta["internal"], cat_items[meta["internal"]])
@@ -117,7 +137,7 @@ def merge_catalog(data: dict, catalog: dict,
     for internal, record in cat_items.items():
         if internal in by_internal:
             continue
-        display = record.get("name_zh") or record.get("name_en") or internal
+        display = display_name(internal, record)
         if display in merged["items"]:
             aliases[internal] = display
             continue
@@ -135,9 +155,30 @@ def merge_catalog(data: dict, catalog: dict,
     merged["item_aliases"] = aliases
     for meta in merged["items"].values():
         internal = meta.get("internal") or ""
-        recipe = cat_items.get("item_recipe_" + internal.removeprefix("item_"), {})
-        if not meta.get("recipe") and recipe.get("recipe"):
-            meta["recipe"] = recipe["recipe"]
+        if internal.startswith("item_recipe_"):
+            # 图纸本身是购买项，不可再展开为成品的配方。
+            meta["recipe"] = []
+            continue
+        scroll = "item_recipe_" + internal.removeprefix("item_")
+        recipe = cat_items.get(scroll, {})
+        record = cat_items.get(internal, {})
+        source = record if record.get("recipe") else recipe
+        if not source.get("recipe"):
+            continue
+        variants = source.get("recipe_options") or [source["recipe"]]
+        options = []
+        for parts in variants:
+            option = list(parts)
+            if recipe.get("cost") and scroll not in option:
+                option.append(scroll)
+            options.append(option)
+        meta["recipe_options"] = options
+        meta["recipe"] = options[0]
+        # 旧提取器丢星号材料、拼接互斥配方。价格对不上时等待新版重提取。
+        if catalog.get("extract_revision") in (1, 2) and record.get("cost"):
+            total = sum(cat_items.get(i, {}).get("cost", 0) for i in options[0])
+            if total != record["cost"]:
+                meta["recipe_incomplete"] = True
 
     # ---- 纪念品
     rename: dict[str, str] = {}
@@ -152,6 +193,8 @@ def merge_catalog(data: dict, catalog: dict,
             entry = existing_en[record["name_en"].lower()]
         if entry is not None:
             entry["internal"] = internal
+            if record.get("name_zh") and record["name_zh"] != entry["name_zh"]:
+                entry["game_name"] = record["name_zh"]
             if record.get("heroes"):
                 entry["pool_heroes"] = record["heroes"]
             # seed 里中文名缺失（=英文名）时用提取中文名替换
@@ -251,6 +294,8 @@ class DataPack:
         }
         self.item_by_internal.update(data.get("item_aliases", {}))
         self.souvenirs = {s["name_zh"]: s for s in data["souvenirs"]}
+        self.souvenir_aliases = {s["game_name"]: s for s in data["souvenirs"]
+                                 if s.get("game_name")}
         self.souvenir_by_en = {s["name_en"].lower(): s for s in data["souvenirs"]}
         self.souvenir_by_internal = {
             s["internal"]: s for s in data["souvenirs"] if s.get("internal")}
@@ -287,8 +332,12 @@ class DataPack:
 
     def souvenir(self, name: str) -> dict | None:
         return self.souvenirs.get(name) \
+            or self.souvenir_aliases.get(name) \
             or self.souvenir_by_en.get(name.strip().lower()) \
             or self.souvenir_by_internal.get(name.strip())
+
+    def souvenir_name(self, name: str) -> str:
+        return (self.souvenir(name) or {}).get("name_zh", name)
 
     def augment_name_zh(self, internal: str) -> str | None:
         return self.augment_by_internal.get(internal)

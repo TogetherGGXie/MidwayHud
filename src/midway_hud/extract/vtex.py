@@ -16,7 +16,8 @@ from __future__ import annotations
 import struct
 
 from ..vision.frame import Frame, ImageError, decode_image
-from .kv3 import KV3Error, lz4_block_decompress, resource_block_spans
+from .kv3 import (KV3Error, lz4_block_decompress, parse_binary_kv3,
+                  resource_block_spans)
 
 FORMAT_NAMES = {
     0: "UNKNOWN", 1: "DXT1", 2: "DXT5", 3: "I8", 4: "RGBA8888",
@@ -60,7 +61,7 @@ def _rgb565(value: int) -> tuple[int, int, int]:
 
 def _decode_bc1_block(block: bytes, out: bytearray, width: int,
                       bx: int, by: int, height: int,
-                      alpha_block: bytes | None = None) -> None:
+                      alpha_block: bytes | None = None, ycocg: bool = False) -> None:
     c0, c1, bits = struct.unpack_from("<HHI", block, 0)
     col0, col1 = _rgb565(c0), _rgb565(c1)
     if c0 > c1 or alpha_block is not None:
@@ -78,8 +79,14 @@ def _decode_bc1_block(block: bytes, out: bytearray, width: int,
         r, g, b = palette[(bits >> (2 * i)) & 3]
         if alpha_block is not None:
             a = alpha_block[i]
-            # 预乘/透明底：按 alpha 与黑底混合，模板匹配看形状颜色
-            r, g, b = r * a // 255, g * a // 255, b * a // 255
+            if ycocg:
+                # 这种 BC3 纹理用 A 存亮度、B 存色度缩放，不能按透明度预乘。
+                scale = (b >> 3) + 1
+                co, cg = (r - 128) // scale, (g - 128) // scale
+                r, g, b = (max(0, min(255, v)) for v in
+                           (a + co - cg, a + cg, a - co - cg))
+            else:
+                r, g, b = r * a // 255, g * a // 255, b * a // 255
         pos = (y * width + x) * 3
         out[pos:pos + 3] = bytes((r, g, b))
 
@@ -97,7 +104,21 @@ def _decode_dxt1(data: bytes, width: int, height: int) -> Frame:
     return Frame(width, height, bytes(out))
 
 
-def _decode_dxt5(data: bytes, width: int, height: int) -> Frame:
+def _uses_ycocg(data: bytes, spans: dict) -> bool:
+    if "RED2" not in spans:
+        return False
+    start, size = spans["RED2"]
+    try:
+        metadata = parse_binary_kv3(data[start:start + size])
+    except KV3Error:
+        return False
+    deps = metadata.get("m_SpecialDependencies") if isinstance(metadata, dict) else None
+    return isinstance(deps, list) and any(
+        isinstance(dep, dict) and dep.get("m_String") ==
+        "Texture Compiler Version Image YCoCg Conversion" for dep in deps)
+
+
+def _decode_dxt5(data: bytes, width: int, height: int, ycocg: bool) -> Frame:
     out = bytearray(width * height * 3)
     blocks_x = max(1, (width + 3) // 4)
     for by in range(0, height, 4):
@@ -117,7 +138,7 @@ def _decode_dxt5(data: bytes, width: int, height: int) -> Frame:
             alpha_block = bytes(alphas[(bits >> (3 * i)) & 7]
                                 for i in range(16))
             _decode_bc1_block(block[8:16], out, width, bx, by, height,
-                              alpha_block)
+                              alpha_block, ycocg)
     return Frame(width, height, bytes(out))
 
 
@@ -229,7 +250,7 @@ def decode_vtex(data: bytes) -> tuple[Frame, str]:
     if fmt == 1:
         frame = _decode_dxt1(chunk, width, height)
     elif fmt == 2:
-        frame = _decode_dxt5(chunk, width, height)
+        frame = _decode_dxt5(chunk, width, height, _uses_ycocg(data, spans))
     elif fmt in (4, 28):  # RGBA8888 / BGRA8888
         out = bytearray(width * height * 3)
         for i in range(width * height):

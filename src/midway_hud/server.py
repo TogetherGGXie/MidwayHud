@@ -12,10 +12,15 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from .data_pack import DataPack, load_seed, merge_catalog
+from .crafting import craft_plan
+from .auto_build import decide_build
 from .engine import buy_order, recommend_all, route_status
-from .models import StateStore
+from .community import local_pack
+from .models import BUILD_STYLES, StateStore
+from .talents import DEFAULT_POINTS, TOTAL_COST, TREE
 from . import __version__
 from .shuffle import CompanionManager, ManualBoard
 
@@ -42,6 +47,8 @@ def _manual_payload_error(body: dict) -> str:
                    "core_augments"}
     string_fields = {"manual_hero_id", "locked_route", "opening_souvenir"}
     for key, value in body.items():
+        if key == "build_style" and value not in BUILD_STYLES:
+            return "流派须为 auto、physical 或 magic"
         if key in ranges:
             if value is None and key == "gold":
                 continue
@@ -74,10 +81,15 @@ class App:
                  dota_path: str = "", adapt_routes: bool = True) -> None:
         self.pack = pack
         self.base_pack = None
-        self.store = StateStore(persist_path=persist_path)
+        self.show_overlay = threading.Event()
+        self.overlay_ready = False
+        self.store = StateStore(persist_path=persist_path,
+                                decide_build=lambda s, frame: decide_build(s, self.pack, frame))
         self.board = ManualBoard()
         self.shuffle = CompanionManager(shuffle_exe)
         self.collector = collector  # ScreenCollector 或 None（--no-screen）
+        self.screen_starting = False
+        self.screen_error = ""
         self.samples_dir = samples_dir or (Path.cwd() / "samples")
         # 本地提取（v0.3.0）：产物落配置目录，回调由 app.py 注入
         # （热加载模板进识别器）。
@@ -118,8 +130,10 @@ class App:
                                progress=progress)
         catalog = load_catalog(self.config_dir_path / "catalog.json")
         if catalog is not None:
-            self.pack = DataPack(merge_catalog(self.base_pack or load_seed(), catalog,
-                                               adapt_routes=self.adapt_routes))
+            data = merge_catalog(self.base_pack or load_seed(), catalog,
+                                 adapt_routes=self.adapt_routes)
+            self.pack = (DataPack(data) if self.base_pack else
+                         local_pack(data, self.config_dir_path))
             if self.collector is not None:
                 self.collector.pack = self.pack
         if self.on_extracted is not None:
@@ -176,6 +190,8 @@ class App:
 
     def start_extract(self, dota_path: str = "") -> dict:
         with self._extract_lock:
+            if self.screen_starting:
+                return dict(self.extract_state, error="识别模板正在加载，请稍后再试")
             if self.extract_state["running"]:
                 return dict(self.extract_state)
             self.extract_state.update(running=True, stage="start",
@@ -326,20 +342,26 @@ class App:
         if self.collector is not None:
             self.collector.reset_filter()
 
-    def hud_payload(self) -> dict:
+    def hud_payload(self, target: str = "", talent_points: int = DEFAULT_POINTS) -> dict:
         state = self.store.get()
+        pack = self.pack
+        rec = recommend_all(state, pack, talent_points)
+        if target:
+            rec["selected_plan"] = craft_plan(pack, target, rec["owned_items"], state)
         return {
             "state": state.to_dict(),
-            "recommendations": recommend_all(state, self.pack),
+            "recommendations": rec,
             "board": self.board.to_dict(),
             "screen": (self.collector.status() if self.collector
-                       else {"running": False, "last_error": "屏幕采集未启用"}),
+                       else {"running": False, "starting": self.screen_starting,
+                             "last_error": "" if self.screen_starting else
+                             self.screen_error or "屏幕采集未启用"}),
             "extract": dict(self.extract_state),
         }
 
 
-    def state_payload(self) -> dict:
-        return {**self.hud_payload(), "shuffle": self.shuffle.status(),
+    def state_payload(self, target: str = "", talent_points: int = DEFAULT_POINTS) -> dict:
+        return {**self.hud_payload(target, talent_points), "shuffle": self.shuffle.status(),
                 "samples": self.samples_status()}
 
 
@@ -380,11 +402,25 @@ def make_handler(app: App):
         def do_GET(self):  # noqa: N802
             if self.path in ("/", "/index.html"):
                 self._send(200, INDEX_HTML.read_bytes(), "text/html; charset=utf-8")
-            elif self.path == "/api/state":
-                self._json(200, app.state_payload())
+            elif self.path == "/api/state" or self.path.startswith("/api/state?"):
+                query = parse_qs(urlsplit(self.path).query)
+                target = query.get("target", [""])[0]
+                try:
+                    points = int(query.get("points", [DEFAULT_POINTS])[0])
+                    if not 0 <= points <= TOTAL_COST:
+                        raise ValueError
+                except ValueError:
+                    self._json(400, {"error": f"升级总点数须为 0 到 {TOTAL_COST} 的整数"})
+                    return
+                self._json(200, app.state_payload(target[:200], points))
+            elif self.path == "/api/compact" or self.path.startswith("/api/compact?"):
+                from .overlay import overlay_text
+                target = parse_qs(urlsplit(self.path).query).get("target", [""])[0]
+                self._json(200, {"text": overlay_text(app.hud_payload(target[:200]), compact=True)})
             elif self.path == "/api/meta":
                 self._json(200, {
                     "version": __version__,
+                    "talents": {"tree": TREE, "default": DEFAULT_POINTS, "total": TOTAL_COST},
                     "heroes": [{"id": h["id"], "name_zh": h["name_zh"],
                                 "name_en": h.get("name_en", ""),
                                 "tier": h.get("tier"),
@@ -393,8 +429,10 @@ def make_handler(app: App):
                                 "popular_souvenirs":
                                     h.get("popular_souvenirs", [])}
                                for h in app.pack.data["heroes"]],
-                    "souvenirs": [s["name_zh"] for s in app.pack.data["souvenirs"]],
+                    "souvenirs": list(dict.fromkeys([*app.pack.souvenirs, *app.pack.souvenir_aliases])),
                     "items": sorted(app.pack.items.keys()),
+                    "craftable": sorted(n for n, m in app.pack.items.items()
+                                        if m.get("recipe") and not m.get("recipe_incomplete")),
                     "augments": sorted(app.pack.augments),
                     "patch": app.pack.patch,
                 })
@@ -437,14 +475,22 @@ def make_handler(app: App):
                 if not isinstance(name, str) or not name.strip() or len(name) > 200:
                     self._json(400, {"error": "请填写有效名称"})
                     return
-            if self.path == "/api/souvenir":
-                app.store.add_owned_souvenir(name)
+            if self.path == "/api/overlay/show":
+                if app.overlay_ready:
+                    app.show_overlay.set()
+                self._json(200, {"shown": app.overlay_ready})
+            elif self.path == "/api/souvenir":
+                app.store.add_owned_souvenir(app.pack.souvenir_name(name.strip()))
                 self._json(200, app.state_payload())
             elif self.path == "/api/manual":
                 error = _manual_payload_error(body)
                 if error:
                     self._json(400, {"error": error})
                     return
+                if "owned_souvenirs" in body:
+                    body["owned_souvenirs"] = list(dict.fromkeys(
+                        app.pack.souvenir_name(n.strip()) for n in body["owned_souvenirs"]
+                        if isinstance(n, str) and n.strip()))
                 app.store.update_manual(body)
                 self._json(200, app.state_payload())
             elif self.path == "/api/augment":

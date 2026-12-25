@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import Config, config_dir
+from .community import local_pack
 from .data_pack import (DataPack, load_feed, load_file, load_seed,
                         merge_catalog, DataPackError)
 from .engine import recommend_all
@@ -54,11 +55,11 @@ def build_pack(cfg: Config, data_file: str = "") -> DataPack:
     catalog = load_catalog(config_dir() / "catalog.json")
     if catalog is not None:
         try:
-            return DataPack(merge_catalog(seed, catalog,
-                                         adapt_routes=cfg.adapt_routes))
+            data = merge_catalog(seed, catalog, adapt_routes=cfg.adapt_routes)
+            return local_pack(data, config_dir())
         except Exception as exc:
             print(f"[MidwayHud] 本地提取目录合并失败，改用内置数据包: {exc}")
-    return DataPack(seed)
+    return local_pack(seed, config_dir())
 
 
 def existing_instance(port: int) -> bool:
@@ -69,6 +70,15 @@ def existing_instance(port: int) -> bool:
                 f"http://127.0.0.1:{port}/health", timeout=1.0) as resp:
             return resp.status == 200 and b'"ok"' in resp.read()
     except Exception:
+        return False
+
+
+def show_existing_overlay(url: str) -> bool:
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url + "api/overlay/show", data=b"{}", timeout=1) as response:
+            return json.load(response).get("shown") is True
+    except (OSError, ValueError, AttributeError):
         return False
 
 
@@ -85,6 +95,35 @@ def build_recognizer(cfg: Config, templates_dir: str = "",
     return Recognizer(library, build_layout(cfg.roi_overrides), pack)
 
 
+def _start_screen(app, cfg, args, stopping):
+    """在窗口加载期间准备本机模板，重复启动的实例不再加载整套图标。"""
+    try:
+        from .extract.catalog import EXTRACT_REVISION
+        recognizer = build_recognizer(cfg, args.templates, app.pack)
+        if stopping.is_set():
+            return
+        counts = recognizer.library.counts()
+        collector = ScreenCollector(app.store, app.pack, recognizer,
+                                    vote_frames=cfg.vote_frames)
+        app.collector = collector
+        collector.start()
+        print(f"[MidwayHud] 屏幕采集已启动 · 模板 {counts}")
+    except Exception as exc:
+        app.collector = None
+        app.screen_error = f"识别初始化失败，可手动选择英雄：{exc}"
+        print(f"[MidwayHud] {app.screen_error}", file=sys.stderr)
+        return
+    finally:
+        app.screen_starting = False
+    catalog = app.extract_state["catalog"]
+    if (not stopping.is_set() and cfg.auto_extract and not args.no_auto_extract
+            and not app.auto_extract_backoff()
+            and not (args.data or cfg.data_feed_url or args.templates or cfg.templates_dir)
+            and (catalog.get("extract_revision", 0) < EXTRACT_REVISION or not any(counts.values()))):
+        print("[MidwayHud] 正在更新本机配方和图标模板，进度见仪表盘")
+        app.start_extract()
+
+
 def _parse_roi(text: str, frame) -> tuple[int, int, int, int]:
     """--roi x,y,w,h：四值都 <=1 按相对坐标，否则按像素。"""
     parts = [float(v) for v in text.split(",")]
@@ -92,8 +131,8 @@ def _parse_roi(text: str, frame) -> tuple[int, int, int, int]:
         raise ValueError("--roi 需要 x,y,w,h 四个值")
     if all(v <= 1 for v in parts):
         x, y, w, h = parts
-        return (int(x * frame.width), int(y * frame.height),
-                max(1, int(w * frame.width)), max(1, int(h * frame.height)))
+        from .vision.layout import ROI
+        return ROI(x, y, w, h).to_pixels(frame)
     x, y, w, h = (int(v) for v in parts)
     return x, y, w, h
 
@@ -141,13 +180,11 @@ def main(argv: list[str] | None = None) -> int:
     port = args.port or cfg.port
     try:
         pack = build_pack(cfg, args.data)
-        recognizer = build_recognizer(cfg, args.templates, pack)
+        if args.check or args.recognize_image:
+            recognizer = build_recognizer(cfg, args.templates, pack)
     except (DataPackError, OSError, ValueError) as exc:
         print(f"[MidwayHud] 初始化失败: {exc}", file=sys.stderr)
         return 2
-    library = recognizer.library
-    templates_root = (Path(args.templates) if args.templates
-                      else cfg.resolve_templates_dir())
 
     if args.extract:
         from .extract import ExtractError
@@ -216,7 +253,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.check:
+        library = recognizer.library
+        templates_root = (Path(args.templates) if args.templates
+                          else cfg.resolve_templates_dir())
         available, note = capture_available()
+        if pack.data.get("community_as_of"):
+            count = sum(len(h["routes"]) for h in pack.heroes.values())
+            print(f"本地高难战报 {pack.data['community_as_of']} · {count} 套")
         print(f"版本 {__version__} · 数据包 {pack.patch}（{pack.generated_at}）· "
               f"{len(pack.heroes)} 英雄 / {len(pack.souvenirs)} 纪念品")
         print(f"配置目录: {config_dir()} · 端口: {port}")
@@ -237,8 +280,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"屏幕捕获: {'可用' if available else '不可用'}（{note}）")
         from .vision.templates import np
         print("图标匹配:", "NumPy 加速" if np is not None else "标准库")
-        if library.counts().get("digits", 0) < 10:
-            print("数字模板不完整，金币请在面板补录")
+        print("金币识别使用内置数字字形，未读清时可手动补录")
         print("请使用无边框窗口。切回游戏自动恢复识别，偏差可在面板保存校准样本")
         return 0
 
@@ -273,45 +315,34 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     # 单实例（v0.2.8）：先绑端口再启动采集，双击两次 exe 时
-    # 第二个不崩、不重复采集，提示并打开已有仪表盘。
+    # 第二个只唤回已有悬浮窗，首个实例正在加载时也不弹网页。
     url = f"http://127.0.0.1:{port}/"
     try:
         server = serve(app, port)
     except OSError:
         if existing_instance(port):
-            print(f"[MidwayHud] 已在运行，打开已有仪表盘 {url}")
-            webbrowser.open(url)
+            if args.open or args.no_overlay:
+                webbrowser.open(url)
+            elif not show_existing_overlay(url):
+                print("[MidwayHud] 已在运行，悬浮窗尚未就绪")
             return 0
         print(f"[MidwayHud] 端口 {port} 被其他程序占用，"
               "改 config.json 的 port 或关掉占用程序后重试",
               file=sys.stderr)
         return 1
 
-    collector = None
-    if not args.no_screen:
-        if os.name == "nt":
-            collector = ScreenCollector(app.store, pack, recognizer,
-                                        vote_frames=cfg.vote_frames)
-            app.collector = collector
-            collector.start()
-            print(f"[MidwayHud] 屏幕采集已启动 · 模板 {library.counts()}")
-            if not any(library.counts().values()):
-                print("[MidwayHud] 模板尚未就绪，可先在仪表盘选择英雄")
-        else:
-            print("[MidwayHud] 非 Windows 环境，屏幕采集不可用；"
-                  "仅运行仪表盘（手动修正）")
+    stopping = threading.Event()
+    loader = None
+    if not args.no_screen and os.name == "nt":
+        app.screen_starting = True
+        loader = threading.Thread(target=_start_screen, args=(app, cfg, args, stopping),
+                                  daemon=True, name="midway-templates")
+        loader.start()
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    print(f"[MidwayHud] 仪表盘 {url} · Ctrl+C 退出")
-    catalog = app.extract_state["catalog"]
-    if (collector and cfg.auto_extract and not args.no_auto_extract
-            and not app.auto_extract_backoff()
-            and not (args.data or cfg.data_feed_url or args.templates or cfg.templates_dir)
-            and (catalog.get("extract_revision", 0) < 2 or not any(library.counts().values()))):
-        print("[MidwayHud] 首次生成本机数据和图标模板，进度见仪表盘")
-        app.start_extract()
-    if args.open or (getattr(sys, "frozen", False) and len(sys.argv) == 1):
+    print(f"[MidwayHud] v{__version__} · 仪表盘 {url}")
+    if args.open:
         webbrowser.open(url)
 
     try:
@@ -319,23 +350,35 @@ def main(argv: list[str] | None = None) -> int:
             thread.join()
         else:
             try:
-                from .overlay import Overlay
                 def _save_pos(x, y):
                     cfg.overlay_x, cfg.overlay_y = int(x), int(y)
                     cfg.save()
-                Overlay(app, cfg.overlay_opacity,
-                        cfg.overlay_x, cfg.overlay_y,
-                        on_move=_save_pos, compact=cfg.compact_hud, url=url).run()
-            except Exception as exc:  # 无显示环境等：降级为仅仪表盘
-                print(f"[MidwayHud] 悬浮窗不可用（{exc}），仅运行仪表盘 {url}")
-                thread.join()
+                from .web_overlay import WebOverlay
+                WebOverlay(app, url, cfg.overlay_x, cfg.overlay_y,
+                           on_move=_save_pos,
+                           sizes=cfg.overlay_sizes,
+                           opacity=cfg.overlay_opacity).run()
+            except Exception as exc:
+                print(f"[MidwayHud] 内嵌面板不可用（{exc}），改用文字 HUD")
+                from .overlay import Overlay, OverlayUnavailable
+                try:
+                    Overlay(app, cfg.overlay_opacity, cfg.overlay_x, cfg.overlay_y,
+                            on_move=_save_pos, compact=cfg.compact_hud, url=url).run()
+                except OverlayUnavailable as error:
+                    print(f"[MidwayHud] 文字悬浮窗不可用（{error}）", file=sys.stderr)
+                    if os.name == "nt" and not args.open:
+                        return 1
+                    thread.join()
     except KeyboardInterrupt:
         pass
     finally:
+        stopping.set()
         server.shutdown()
         server.server_close()
-        if collector:
-            collector.stop()
+        if loader:
+            loader.join(timeout=0.5)
+        if app.collector:
+            app.collector.stop()
     return 0
 
 

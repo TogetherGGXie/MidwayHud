@@ -240,6 +240,18 @@ class AugmentKeyTests(unittest.TestCase):
 # ------------------------------------------- (6)(7) 图标候选与容错
 
 class IconCandidateTests(unittest.TestCase):
+    def test_equipment_icon_wins_over_cosmetic_with_same_name(self):
+        texture = vtex_wrap(8, 8, 16, png_bytes())
+        actual = "panorama/images/items/widget_png.vtex_c"
+        cosmetic = "panorama/images/econ/items/axe/widget_png.vtex_c"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dota = self._dota_with_icons(root, [(cosmetic, texture, 0x7FFF),
+                                                 (actual, texture, 0x7FFF)])
+            run_extraction(dota, root / "config")
+            catalog = catalog_mod.load_catalog(root / "config" / "catalog.json")
+            self.assertEqual(catalog["items"]["item_widget"]["icon"], actual)
+
     def _dota_with_icons(self, root: Path, icon_entries,
                          name_en: str = "Shiny Widget"):
         items = '''"DOTAAbilities" {

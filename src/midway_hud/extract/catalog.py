@@ -21,6 +21,7 @@ from .vpk import VPK, VPKError
 from .vtex import VTexError, decode_vtex
 
 CATALOG_SCHEMA = 1
+EXTRACT_REVISION = 4
 _HERO_RE = re.compile(r"^npc_dota_hero_[a-z0-9_]+$")
 _INTERNAL_RE = re.compile(r"^[a-z][a-z0-9_]{2,}$")
 _MAX_TEXT_BYTES = 96 * 1024 * 1024
@@ -125,24 +126,23 @@ def _first_int(entry: dict, keys: tuple[str, ...]) -> int | None:
     return None
 
 
-def _recipe(entry: dict) -> list[str]:
+def _recipe_options(entry: dict) -> list[list[str]]:
+    """ItemRequirements 每个编号是一种配方。星号是物品标记，重复项表示数量。"""
     lowered = {k.lower(): v for k, v in entry.items()}
-    components: list[str] = []
     for key in ("itemrequirements", "itemcomponents", "components",
                 "recipe", "itemrecipe"):
         value = lowered.get(key)
-        if isinstance(value, dict):
-            for sub in value.values():
-                components += [p.strip() for p in str(sub).split(";")
-                               if p.strip()]
-        elif isinstance(value, list):
-            components += [str(v) for v in value]
-        elif isinstance(value, str) and value:
-            components += [p.strip() for p in re.split(r"[;,]", value)
-                           if p.strip()]
-        if components:
-            break
-    return [c for c in components if _INTERNAL_RE.match(c)]
+        groups = value.values() if isinstance(value, dict) else [value]
+        options = []
+        for group in groups:
+            parts = group if isinstance(group, list) else [group]
+            names = [token.strip().rstrip("*") for part in parts if isinstance(part, str)
+                     for token in re.split(r"[;,]", part) if token.strip()]
+            if names and all(_INTERNAL_RE.fullmatch(n) for n in names):
+                options.append(names)
+        if options:
+            return options
+    return []
 
 
 def _slots(entry: dict) -> int | None:
@@ -158,6 +158,7 @@ def _slots(entry: dict) -> int | None:
 
 def _entry_name_tokens(internal: str, entry: dict) -> list[str]:
     tokens = [f"DOTA_Tooltip_ability_{internal}",
+              f"DOTA_Tooltip_ability_{internal}:n",
               f"DOTA_Tooltip_item_{internal}", internal,
               f"dark_carnival_{internal}"]
     for key in ("name", "Name", "ItemName", "AbilityName", "display_name"):
@@ -362,7 +363,10 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
             elif internal.startswith("item_"):
                 record["cost"] = _first_int(
                     entry, ("itemcost", "cost", "itemprice", "price")) or 0
-                record["recipe"] = _recipe(entry)
+                options = _recipe_options(entry)
+                record["recipe"] = options[0] if options else []
+                if len(options) > 1:
+                    record["recipe_options"] = options
                 record["slots"] = _slots(entry)
                 record["antique"] = "dark_carnival" in internal
                 old = items.get(internal)
@@ -443,7 +447,7 @@ def run_extraction(dota_root: str | Path, out_dir: str | Path,
 
     pak = dota_root / "game" / "dota" / "pak01_dir.vpk"
     catalog = {
-        "schema": CATALOG_SCHEMA, "extract_revision": 2,
+        "schema": CATALOG_SCHEMA, "extract_revision": EXTRACT_REVISION,
         "extracted_at": datetime.now().isoformat(timespec="seconds"),
         "dota_root": str(dota_root),
         "pak_mtime": (datetime.fromtimestamp(pak.stat().st_mtime)
@@ -484,11 +488,29 @@ def _icon_candidates(internal: str,
     return bases
 
 
+def _hero_abilities(sources, by_base, heroes):
+    """用第一技能图标核对底栏选中的英雄，文件名仍用英雄 ID。"""
+    abilities = {}
+    for hero in heroes:
+        path = f"scripts/npc/heroes/{hero}.txt"
+        if path not in by_base.get(f"{hero}.txt", ()):
+            continue
+        try:
+            data = parse_any_text(sources.read(path))
+            ability = data["DOTAHeroes"][hero]["Ability1"]
+        except (KVError, KeyError, TypeError, OSError, VPKError):
+            continue
+        if isinstance(ability, str) and _INTERNAL_RE.fullmatch(ability):
+            abilities[hero] = {"ability": ability}
+    return abilities
+
+
 def _extract_icons(sources, by_base, items, souvenirs, augments,
                    heroes, out_dir: Path, report) -> dict:
     templates_root = out_dir / "templates_extract"
     groups = (("items", items), ("souvenirs", souvenirs),
-              ("augments", augments), ("heroes", heroes))
+              ("augments", augments), ("heroes", heroes),
+              ("hero_abilities", _hero_abilities(sources, by_base, heroes)))
     total = sum(len(group) for _name, group in groups)
     done = 0
     ok = Counter()
@@ -514,8 +536,13 @@ def _extract_icons(sources, by_base, items, souvenirs, augments,
             try:
                 candidates: list[str] = []
                 for base, is_slug in _icon_candidates(
-                        internal, record.get("name_en", "")):
+                        record.get("ability", internal), record.get("name_en", "")):
                     for path in by_base.get(base, []):
+                        if category == "hero_abilities" and not path.startswith(
+                                "panorama/images/spellicons/"):
+                            continue
+                        if category == "items" and "/econ/" in path:
+                            continue  # 同名英雄饰品不属于装备栏
                         if is_slug and not (
                                 set(path.split("/")[:-1]) & _SLUG_DIRS):
                             continue
@@ -526,8 +553,8 @@ def _extract_icons(sources, by_base, items, souvenirs, augments,
                     fail_reasons["未找到图标文件"] += 1
                     continue
                 candidates.sort(key=lambda p: (
-                    0 if category == "heroes" and p.rsplit("/", 1)[0] ==
-                    "panorama/images/heroes" else 1,
+                    0 if category in ("heroes", "items") and
+                    p.rsplit("/", 1)[0] == f"panorama/images/{category}" else 1,
                     0 if "panorama/images" in p else 1,
                     0 if category.rstrip("s") in p
                     or "dark_carnival" in p else 1, p))

@@ -35,8 +35,11 @@ def exclude_from_capture(hwnd: int) -> bool:
         return False
     try:
         import ctypes
-        return bool(ctypes.windll.user32.SetWindowDisplayAffinity(
-            hwnd, WDA_EXCLUDEFROMCAPTURE))
+        from ctypes import wintypes
+        affinity = ctypes.windll.user32.SetWindowDisplayAffinity
+        affinity.argtypes = [wintypes.HWND, wintypes.DWORD]
+        affinity.restype = wintypes.BOOL
+        return bool(affinity(hwnd, WDA_EXCLUDEFROMCAPTURE))
     except Exception:
         return False
 

@@ -70,7 +70,17 @@ class ScreenCollector:
         self.last_observation = obs
         patch = self.filter.apply(obs)
         state_patch = self._to_state_patch(patch)
+        # 已提交的物品必须在当前帧仍可见。遮挡或新物品还在逐格投票时不累计转型票。
+        def stable(field, slots):
+            known = self.filter.committed.get(field, ())
+            return [n for n in known if n] == [n for n in slots or () if n]
+
         state_patch["recognition"] = {
+            "holdings_stable": (
+                bool(obs.inventory or obs.owned_souvenirs is not None)
+                and (not self.filter.committed.get("hero") or obs.hero == self.filter.committed["hero"])
+                and stable("inventory", obs.inventory)
+                and stable("owned_souvenirs", obs.owned_souvenirs)),
             "scene": obs.scene,
             "scene_confidence": round(obs.scene_confidence, 3),
             "confidences": {k: round(v, 3)
@@ -88,7 +98,10 @@ class ScreenCollector:
             out["scene"] = patch["scene"]
         if patch.get("hero"):
             out["hero_id"] = patch["hero"]
-        if patch.get("gold") is not None:
+        if any(name in patch for name in ObservationFilter.STATUS):
+            out["screen_status"] = {
+                name: patch[name] for name in ObservationFilter.STATUS if name in patch}
+        if "gold" in patch:
             out["gold"] = patch["gold"]
         if "inventory" in patch:
             out["items_internal"] = [n for n in patch["inventory"] if n]
@@ -96,6 +109,13 @@ class ScreenCollector:
             out["shop_offers"] = [
                 self.pack.item_name_zh(n) or n
                 for n in patch["shop_items"] if n]
+        if "owned_souvenirs" in patch:
+            names = []
+            for n in patch["owned_souvenirs"]:
+                if n:
+                    entry = self.pack.souvenir(n)
+                    names.append(entry["name_zh"] if entry else n)
+            out["screen_souvenirs"] = list(dict.fromkeys(names))
         if "souvenir_candidates" in patch:
             # 保留卡位：未认清的卡留 None 占位，Ctrl+Alt+1/2/3
             # 才能对应到第 N 张卡（v0.2.8）

@@ -46,6 +46,7 @@ class Config:
     overlay_opacity: float = 0.92
     overlay_x: int = 24
     overlay_y: int = 120
+    overlay_sizes: dict = field(default_factory=dict)  # 各模式手动调整后的逻辑宽高
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Config":

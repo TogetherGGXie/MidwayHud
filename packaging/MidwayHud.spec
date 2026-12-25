@@ -8,8 +8,7 @@
 设计取舍：
 - onefile：双击即用，不用解压目录；代价是启动时解包到临时目录，
   首次启动慢几秒。
-- console=True：保留日志与校准 CLI 输出（--check/--capture-sample
-  等需要看终端）；悬浮窗与仪表盘照常工作。
+- Windows GUI 子系统：双击只显示悬浮窗，日志由 entry.py 写入用户目录。
 - upx=False：UPX 压缩显著增加杀软误报率，宁可文件大一点。
 - datas 把 seed.json / index.html 放到与源码相同的包内相对位置
   （midway_hud/data、midway_hud/web），data_pack.SEED_PATH 与
@@ -17,6 +16,7 @@
   _MEIPASS 解包目录内，映射后可达，无需改代码。
 """
 from pathlib import Path
+from PyInstaller.compat import is_win
 
 # spec 位于 packaging/，仓库根为其父目录；全部相对计算，不写死绝对路径。
 ROOT = Path(SPECPATH).resolve().parent
@@ -27,6 +27,22 @@ datas = [
     (str(SRC / "midway_hud" / "web" / "index.html"), "midway_hud/web"),
     (str(ROOT / "templates" / "README.md"), "templates"),
 ]
+# pywebview 自带的 PyInstaller hook 收集 js 和 WebView2 的 DLL。
+if is_win:
+    import webview  # 缺依赖时让构建失败，防止静默产出只有文字 HUD 的包
+    from PyInstaller.utils.win32 import versioninfo as vi
+    from runpy import run_path
+
+    version = run_path(str(SRC / "midway_hud" / "__init__.py"))["__version__"]
+    numbers = tuple(map(int, version.split("."))) + (0,)
+    fields = {"FileDescription": "MidwayHud · 迷乱奇境实时攻略",
+              "ProductName": "MidwayHud", "OriginalFilename": "MidwayHud.exe",
+              "ProductVersion": version, "FileVersion": version}
+    metadata = vi.VSVersionInfo(
+        ffi=vi.FixedFileInfo(filevers=numbers, prodvers=numbers, fileType=1, OS=0x40004),
+        kids=[vi.StringFileInfo([vi.StringTable("080404B0", [
+            vi.StringStruct(k, v) for k, v in fields.items()])]),
+              vi.VarFileInfo([vi.VarStruct("Translation", [2052, 1200])])])
 # 内置实机校准模板（templates/<类别>/*.png|bmp|ppm，存在才打包；
 # 样本原图不在 templates/ 下，不会误打包）
 for _img in sorted((ROOT / "templates").rglob("*")):
@@ -38,9 +54,7 @@ a = Analysis(
     pathex=[str(SRC)],
     binaries=[],
     datas=datas,
-    # tkinter 在 overlay.py 里是函数内延迟导入，显式声明防漏打；
-    # 其余均为标准库常规导入，PyInstaller 静态分析可达。
-    hiddenimports=["tkinter"],
+    hiddenimports=["tkinter"] + (["webview.platforms.winforms", "clr"] if is_win else []),
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -63,7 +77,9 @@ exe = EXE(
     upx=False,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,
+    console=not is_win,
+    icon=str(ROOT / "packaging" / "MidwayHud.ico") if is_win else None,
+    version=metadata if is_win else None,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

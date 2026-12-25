@@ -9,8 +9,8 @@ if errorlevel 1 (
   exit /b 1
 )
 python --version
-echo 正在安装/升级 PyInstaller（仅构建机需要，exe 本身零依赖）…
-python -m pip install --upgrade pyinstaller
+echo 正在安装/升级 PyInstaller 和项目依赖…
+python -m pip install --upgrade pyinstaller .
 if errorlevel 1 (
   echo [错误] PyInstaller 安装失败，请检查网络后重试
   pause

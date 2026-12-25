@@ -1,0 +1,941 @@
+{
+  "match_id": 9163836639,
+  "width": 3840,
+  "height": 2160,
+  "cases": [
+    {
+      "id": 1,
+      "file": "samples/01-souvenir.png",
+      "sha256": "140950de4d95fc88a989a04286895afa9aca1849173b6dbbcb6005693d2ac632",
+      "panel": "souvenir",
+      "next_stage": "1-1",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 1,
+        "difficulty": 5,
+        "gold": 100,
+        "lives": 2,
+        "inventory": [
+          "item_boots",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": []
+      },
+      "npc": "炸毛怪",
+      "choices": [
+        "维生素软糖",
+        "散射铁手",
+        "虚无之矛"
+      ],
+      "note": "免费选择前，持有栏为空。"
+    },
+    {
+      "id": 2,
+      "file": "samples/02-shop.png",
+      "sha256": "aab0e46d122444e026c3a40e133df87d6525a7cc66655bfdc91f6880874c1fa9",
+      "panel": "shop",
+      "next_stage": "1-2",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 3,
+        "difficulty": 5,
+        "gold": 1013,
+        "lives": 2,
+        "inventory": [
+          "item_boots",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "原力法杖",
+          "item": "item_force_staff",
+          "remaining": 2450,
+          "owned": [],
+          "missing": {
+            "item_staff_of_wizardry": 1000,
+            "item_fluffy_hat": 500
+          },
+          "recipe": 950
+        },
+        {
+          "name": "动力鞋",
+          "item": "item_power_treads",
+          "remaining": 788,
+          "owned": [
+            "item_boots"
+          ],
+          "missing": {
+            "item_gloves": 450,
+            "item_belt_of_strength": 338
+          },
+          "recipe": 0
+        },
+        {
+          "name": "以太透镜",
+          "item": "item_aether_lens",
+          "remaining": 2350,
+          "owned": [],
+          "missing": {
+            "item_energy_booster": 800,
+            "item_void_stone": 950
+          },
+          "recipe": 600
+        }
+      ],
+      "note": "首轮免费刷新，已持有速度之靴。"
+    },
+    {
+      "id": 3,
+      "file": "samples/03-shop.png",
+      "sha256": "5f4da3abe3aef441637c47f9fa0f9aa1a49956f307ac57e471a00607dd112494",
+      "panel": "shop",
+      "next_stage": "第1关终章",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 6,
+        "difficulty": 5,
+        "gold": 2222,
+        "lives": 1,
+        "inventory": [
+          "item_boots",
+          "item_blade_of_alacrity",
+          "item_lifesteal",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "行家阵列",
+          "item": "item_specialists_array",
+          "remaining": 1675,
+          "owned": [
+            "item_blade_of_alacrity"
+          ],
+          "missing": {
+            "item_broadsword": 1125
+          },
+          "recipe": 550
+        },
+        {
+          "name": "阿哈利姆神杖",
+          "item": "item_ultimate_scepter",
+          "remaining": 3700,
+          "owned": [
+            "item_blade_of_alacrity"
+          ],
+          "missing": {
+            "item_point_booster": 1200,
+            "item_staff_of_wizardry": 1000,
+            "item_ogre_axe": 1500
+          },
+          "recipe": 0
+        },
+        {
+          "name": "夜叉",
+          "item": "item_yasha",
+          "remaining": 1000,
+          "owned": [
+            "item_blade_of_alacrity"
+          ],
+          "missing": {
+            "item_boots_of_elves": 450
+          },
+          "recipe": 550
+        }
+      ],
+      "note": "神杖已锁定，三件目标共享同一把欢欣之刃，各列独立判断。"
+    },
+    {
+      "id": 4,
+      "file": "samples/04-souvenir.png",
+      "sha256": "7f605d3ea4fc3e0cd4001d468d0122441f906200d7c507acdc9660cdc036543b",
+      "panel": "souvenir",
+      "next_stage": "杂耍表演1",
+      "hud": {
+        "hero": "npc_dota_hero_shredder",
+        "hero_level": 8,
+        "difficulty": 5,
+        "gold": 3275,
+        "lives": 1,
+        "inventory": [
+          "item_boots",
+          "item_pers",
+          "item_fluffy_hat",
+          "item_staff_of_wizardry",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "巫毒法杖"
+        ]
+      },
+      "npc": "炸毛怪",
+      "choices": [
+        "超维视界披风",
+        "拉泽尔的迈达斯补剂",
+        "稀有纪念品强化"
+      ],
+      "note": "底部选中伐木机，中央仍为玩家视角的奖励，第三项是强化。"
+    },
+    {
+      "id": 5,
+      "file": "samples/05-shop.png",
+      "sha256": "c2a665ac5c4902163f8090d33e521d4fb639501feed495c354ac2d6241fa189c",
+      "panel": "shop",
+      "next_stage": "2-1",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 8,
+        "difficulty": 5,
+        "gold": 5530,
+        "lives": 2,
+        "inventory": [
+          "item_boots",
+          "item_blade_of_alacrity",
+          "item_lifesteal",
+          null,
+          null,
+          "item_ogre_axe",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "行家阵列",
+          "item": "item_specialists_array",
+          "remaining": 1675,
+          "owned": [
+            "item_blade_of_alacrity"
+          ],
+          "missing": {
+            "item_broadsword": 1125
+          },
+          "recipe": 550
+        },
+        {
+          "name": "阿哈利姆神杖",
+          "item": "item_ultimate_scepter",
+          "remaining": 2200,
+          "owned": [
+            "item_ogre_axe",
+            "item_blade_of_alacrity"
+          ],
+          "missing": {
+            "item_point_booster": 1200,
+            "item_staff_of_wizardry": 1000
+          },
+          "recipe": 0
+        },
+        {
+          "name": "疯狂面具",
+          "item": "item_mask_of_madness",
+          "remaining": 900,
+          "owned": [
+            "item_lifesteal"
+          ],
+          "missing": {
+            "item_quarterstaff": 900
+          },
+          "recipe": 0
+        }
+      ],
+      "note": "神杖已拥有两件散件。"
+    },
+    {
+      "id": 6,
+      "file": "samples/06-shop.png",
+      "sha256": "7c4ffb3a692521f1bedb47e6cd0887068eec7568cc8b665d968b0383ff2d7013",
+      "panel": "shop",
+      "next_stage": "2-2",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 10,
+        "difficulty": 5,
+        "gold": 1747,
+        "lives": 0,
+        "inventory": [
+          "item_boots",
+          "item_ultimate_scepter",
+          "item_satanic",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "相位鞋",
+          "item": "item_phase_boots",
+          "remaining": 1700,
+          "owned": [
+            "item_boots"
+          ],
+          "missing": {
+            "item_chainmail": 1000,
+            "item_blades_of_attack": 700
+          },
+          "recipe": 0
+        },
+        {
+          "name": "长盾",
+          "item": "item_pavise",
+          "remaining": 1250,
+          "owned": [],
+          "missing": {
+            "item_wizard_hat": 250,
+            "item_fluffy_hat": 250,
+            "item_ring_of_protection": 175
+          },
+          "recipe": 575
+        },
+        {
+          "name": "吸血鬼獠牙",
+          "item": "item_vampire_fangs",
+          "remaining": 1688,
+          "owned": [],
+          "missing": {
+            "item_lifesteal": 900,
+            "item_voodoo_mask": 488
+          },
+          "recipe": 300
+        }
+      ],
+      "note": "技能栏变宽，装备栏向右移动。"
+    },
+    {
+      "id": 7,
+      "file": "samples/07-shop.png",
+      "sha256": "28bd1daf8ec51263a6af790591318a2711304e74768f228905dd9f95c62d7a2a",
+      "panel": "shop",
+      "next_stage": "2-3",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 13,
+        "difficulty": 5,
+        "gold": 3459,
+        "lives": 0,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          null,
+          null,
+          null,
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "水晶剑",
+          "item": "item_lesser_crit",
+          "remaining": 2263,
+          "owned": [],
+          "missing": {
+            "item_claymore": 1350,
+            "item_blades_of_attack": 713
+          },
+          "recipe": 200
+        },
+        {
+          "name": "死灵书",
+          "item": "item_necronomicon",
+          "remaining": 3200,
+          "owned": [],
+          "missing": {
+            "item_staff_of_wizardry": 1500,
+            "item_belt_of_strength": 450
+          },
+          "recipe": 1250
+        },
+        {
+          "name": "行家阵列",
+          "item": "item_specialists_array",
+          "remaining": 2550,
+          "owned": [],
+          "missing": {
+            "item_blade_of_alacrity": 1000,
+            "item_broadsword": 1000
+          },
+          "recipe": 550
+        }
+      ],
+      "note": "水晶剑散件带强化和折扣。"
+    },
+    {
+      "id": 8,
+      "file": "samples/08-reward.png",
+      "sha256": "1d84163a831d187581409dafdd655bd3c4da11e1f6cbf346fcf4c61cee204ea4",
+      "panel": "reward",
+      "next_stage": "第2关终章",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 15,
+        "difficulty": 5,
+        "gold": 4171,
+        "lives": 0,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_lesser_crit",
+          null,
+          null,
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "npc": "憨包",
+      "choices": [
+        "冷却时间减少强化",
+        "作用范围强化",
+        "拿走金钱"
+      ],
+      "note": "左侧关卡结算，第三项奖励 500 金。"
+    },
+    {
+      "id": 9,
+      "file": "samples/09-shop.png",
+      "sha256": "730fa6f4e92edfb4d8a847796ba507172a7890530fb94a958a10a1af61751dfb",
+      "panel": "shop",
+      "next_stage": "第2关终章",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 15,
+        "difficulty": 5,
+        "gold": 907,
+        "lives": 0,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          null,
+          null,
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "魔龙枪",
+          "item": "item_dragon_lance",
+          "remaining": 2040,
+          "owned": [],
+          "missing": {
+            "item_blade_of_alacrity": 1020,
+            "item_belt_of_strength": 459
+          },
+          "recipe": 561
+        },
+        {
+          "name": "漩涡",
+          "item": "item_maelstrom",
+          "remaining": 3264,
+          "owned": [],
+          "missing": {
+            "item_mithril_hammer": 1887,
+            "item_gloves": 459
+          },
+          "recipe": 918
+        },
+        {
+          "name": "纷争面纱",
+          "item": "item_veil_of_discord",
+          "remaining": 1927,
+          "owned": [],
+          "missing": {
+            "item_voodoo_mask": 918,
+            "item_robe": 459,
+            "item_fluffy_hat": 193
+          },
+          "recipe": 357
+        }
+      ],
+      "note": "水晶剑已升级，金币不足以买下任一整件。"
+    },
+    {
+      "id": 10,
+      "file": "samples/10-salvage.png",
+      "sha256": "6b1712a76d1ef6ca9f9dda486eb168457583140efea502068e1a3411bfe45331",
+      "panel": "salvage",
+      "next_stage": "杂耍表演2",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 17,
+        "difficulty": 5,
+        "gold": 3755,
+        "lives": 0,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          null,
+          null,
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "npc": "破烂王",
+      "choices": [
+        "报废物品",
+        "离开"
+      ],
+      "note": "与第 11 张底部状态相同，当前仅两项。"
+    },
+    {
+      "id": 11,
+      "file": "samples/11-souvenir.png",
+      "sha256": "4e00401ed180d93089cd9833053d85cd13e031ccf7fdc9a6a7fa9fe62a9cad9a",
+      "panel": "souvenir",
+      "next_stage": "杂耍表演2",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 17,
+        "difficulty": 5,
+        "gold": 3755,
+        "lives": 0,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          null,
+          null,
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "npc": "炸毛怪",
+      "choices": [
+        "斯莱瑞克之心",
+        "基恩信标",
+        "传奇纪念品强化"
+      ],
+      "note": "第三项为强化，不计入已持有纪念品。"
+    },
+    {
+      "id": 12,
+      "file": "samples/12-reroll.png",
+      "sha256": "742a8808b7f8e2da4da19a51a0fe0ee56eb8db2685a58ba1602fc2ee6a932394",
+      "panel": "reroll",
+      "next_stage": "3-1",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 17,
+        "difficulty": 5,
+        "gold": 6955,
+        "lives": 1,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          null,
+          null,
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "npc": "老铁",
+      "choices": [
+        "调整强化",
+        "离开"
+      ],
+      "note": "调整强化需 1200 金，光标遮挡动力鞋。"
+    },
+    {
+      "id": 13,
+      "file": "samples/13-shop.png",
+      "sha256": "aa7f745e92b19c64efcf0edf14e807d6abca37423404a7d24e4a934b6daa46ab",
+      "panel": "shop",
+      "next_stage": "3-1",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 17,
+        "difficulty": 5,
+        "gold": 2785,
+        "lives": 1,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          "item_maelstrom",
+          null,
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "坚韧球",
+          "item": "item_pers",
+          "remaining": 1225,
+          "owned": [],
+          "missing": {
+            "item_ring_of_health": 525,
+            "item_void_stone": 700
+          },
+          "recipe": 0
+        },
+        {
+          "name": "行家阵列",
+          "item": "item_specialists_array",
+          "remaining": 2800,
+          "owned": [],
+          "missing": {
+            "item_blade_of_alacrity": 1250,
+            "item_broadsword": 1000
+          },
+          "recipe": 550
+        },
+        {
+          "name": "护腕",
+          "item": "item_bracer",
+          "remaining": 1005,
+          "owned": [],
+          "missing": {
+            "item_circlet": 655,
+            "item_gauntlets": 140
+          },
+          "recipe": 210
+        }
+      ],
+      "note": "已购漩涡。"
+    },
+    {
+      "id": 14,
+      "file": "samples/14-shop.png",
+      "sha256": "0da73a8c41b909885f284b7453e0f0422c3f560de97879ee2bb9151c36056e1f",
+      "panel": "shop",
+      "next_stage": "3-2",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 20,
+        "difficulty": 5,
+        "gold": 5244,
+        "lives": 1,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          "item_maelstrom",
+          "item_circlet",
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "原力法杖",
+          "item": "item_force_staff",
+          "remaining": 2938,
+          "owned": [],
+          "missing": {
+            "item_staff_of_wizardry": 1800,
+            "item_fluffy_hat": 188
+          },
+          "recipe": 950
+        },
+        {
+          "name": "雷神之锤",
+          "item": "item_mjollnir",
+          "remaining": 2550,
+          "owned": [
+            "item_maelstrom"
+          ],
+          "missing": {
+            "item_hyperstone": 2000
+          },
+          "recipe": 550
+        },
+        {
+          "name": "黑皇杖",
+          "item": "item_black_king_bar",
+          "remaining": 4850,
+          "owned": [],
+          "missing": {
+            "item_mithril_hammer": 2400,
+            "item_ogre_axe": 1000
+          },
+          "recipe": 1450
+        }
+      ],
+      "note": "主栏已满，漩涡可升级为雷神之锤。"
+    },
+    {
+      "id": 15,
+      "file": "samples/15-upgrade.png",
+      "sha256": "575c37a997a48d4c8724ad85da90a734ce52a14219ce47b2ccec4b7d2b32b4f3",
+      "panel": "upgrade",
+      "next_stage": "3-3",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 23,
+        "difficulty": 5,
+        "gold": 6215,
+        "lives": 1,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          "item_mjollnir",
+          "item_circlet",
+          "item_satanic",
+          null,
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "npc": "超绝蛙",
+      "choices": [
+        "+1物品充能强化",
+        "强化增幅",
+        "离开"
+      ],
+      "note": "前两项分别为 2000 和 1000 金。画面为 6215 金，录像相邻采样为 6165 和 6235 金。"
+    },
+    {
+      "id": 16,
+      "file": "samples/16-shop.png",
+      "sha256": "2f882e2e9f20ebd79e1fd5a10ee6be9626900444a756f52219f0b4653d9a04c7",
+      "panel": "shop",
+      "next_stage": "3-3",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 23,
+        "difficulty": 5,
+        "gold": 4840,
+        "lives": 1,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          "item_mjollnir",
+          "item_circlet",
+          "item_satanic",
+          "item_shawl",
+          null,
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "阿哈利姆魔晶",
+          "item": "item_aghanims_shard",
+          "remaining": 1400,
+          "owned": [],
+          "missing": {
+            "item_aghanims_shard": 1400
+          },
+          "recipe": 0
+        },
+        {
+          "name": "微光披风",
+          "item": "item_glimmer_cape",
+          "remaining": 1950,
+          "owned": [
+            "item_shawl"
+          ],
+          "missing": {
+            "item_shadow_amulet": 1150
+          },
+          "recipe": 800
+        },
+        {
+          "name": "振魂石",
+          "item": "item_soul_booster",
+          "remaining": 3000,
+          "owned": [],
+          "missing": {
+            "item_point_booster": 1200,
+            "item_vitality_booster": 1000,
+            "item_energy_booster": 800
+          },
+          "recipe": 0
+        }
+      ],
+      "note": "聊天覆盖，背包中的披巾在微光披风一列标记为已拥有。"
+    },
+    {
+      "id": 17,
+      "file": "samples/17-duplicate.png",
+      "sha256": "115f07e557f21b3d1ad8a7b57c5ab6cd6976152f852c241644ab387588749210",
+      "panel": "duplicate",
+      "next_stage": "盛大终场",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 25,
+        "difficulty": 5,
+        "gold": 4854,
+        "lives": 0,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          "item_mjollnir",
+          "item_circlet",
+          "item_satanic",
+          "item_shawl",
+          "item_soul_booster",
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "npc": "复印哥",
+      "choices": [
+        "复制强化",
+        "离开"
+      ],
+      "note": "复制强化需 1600 金，背包两格有物品。"
+    },
+    {
+      "id": 18,
+      "file": "samples/18-shop.png",
+      "sha256": "150d530501136f4a1860ec1350fc6681ec1147b9c506bb5c3d121bee4e4c47bd",
+      "panel": "shop",
+      "next_stage": "盛大终场",
+      "hud": {
+        "hero": "npc_dota_hero_snapfire",
+        "hero_level": 25,
+        "difficulty": 5,
+        "gold": 214,
+        "lives": 3,
+        "inventory": [
+          "item_power_treads",
+          "item_ultimate_scepter",
+          "item_greater_crit",
+          "item_mjollnir",
+          "item_octarine_core",
+          "item_satanic",
+          "item_shawl",
+          "item_circlet",
+          null
+        ],
+        "owned_souvenirs": [
+          "散射铁手"
+        ]
+      },
+      "shop": [
+        {
+          "name": "以太透镜",
+          "item": "item_aether_lens",
+          "remaining": 2400,
+          "owned": [],
+          "missing": {
+            "item_energy_booster": 600,
+            "item_void_stone": 1200
+          },
+          "recipe": 600
+        },
+        {
+          "name": "阿托斯之棍",
+          "item": "item_rod_of_atos",
+          "remaining": 2250,
+          "owned": [],
+          "missing": {
+            "item_staff_of_wizardry": 1000,
+            "item_vitality_booster": 1000
+          },
+          "recipe": 250
+        },
+        {
+          "name": "长盾",
+          "item": "item_pavise",
+          "remaining": 1750,
+          "owned": [],
+          "missing": {
+            "item_wizard_hat": 750,
+            "item_fluffy_hat": 250,
+            "item_ring_of_protection": 175
+          },
+          "recipe": 575
+        }
+      ],
+      "note": "玲珑心已换到主栏，背包圆环被鼠标部分遮挡。刷新需 323 金，金币不足。"
+    }
+  ]
+}

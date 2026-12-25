@@ -271,6 +271,19 @@ class VtexTests(unittest.TestCase):
         self.assertEqual(fmt, "DXT5")
         self.assertEqual(frame.get(2, 2), (0, 255, 0))
 
+    def test_dxt5_ycocg_metadata_uses_alpha_as_luminance(self):
+        metadata = kv3_v1_encode({"m_SpecialDependencies": [
+            {"m_String": "Texture Compiler Version Image YCoCg Conversion"}]})
+        # 565 解码为 (132, 130, 8)，缩放 2 后 Co=2、Cg=1。
+        pixels = bytes([100, 100]) + bytes(6) + struct.pack("<HHI", 0x8401, 0, 0)
+        texture = vtex_wrap(4, 4, 2, pixels)[28:]
+        header = struct.pack("<IHHII", 0, 12, 1, 8, 2)
+        entries = (b"RED2" + struct.pack("<II", 20, len(metadata)) +
+                   b"DATA" + struct.pack("<II", 8 + len(metadata), 40))
+        frame, fmt = decode_vtex(header + entries + metadata + texture)
+        self.assertEqual(fmt, "DXT5")
+        self.assertEqual(frame.get(0, 0), (101, 101, 97))
+
     def test_bc7_unsupported_counted(self):
         with self.assertRaises(VTexError) as ctx:
             decode_vtex(vtex_wrap(4, 4, 20, b"\0" * 16))

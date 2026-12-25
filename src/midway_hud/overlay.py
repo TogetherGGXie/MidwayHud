@@ -21,6 +21,7 @@ WS_EX_TOPMOST = 0x00000008
 WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_NOACTIVATE = 0x08000000
 HWND_TOPMOST = -1
+GA_ROOT = 2
 SWP_NOSIZE = 0x0001
 SWP_NOMOVE = 0x0002
 SWP_NOACTIVATE = 0x0010
@@ -45,17 +46,41 @@ def exstyle_with_hud_flags(style: int) -> int:
     return style | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
 
 
+def window_api():
+    """独立的 Win32 函数签名，避免改动 WebView2 / Tk 自用的 ctypes 缓存。"""
+    import ctypes
+    from ctypes import wintypes as w
+    api = ctypes.WinDLL("user32", use_last_error=True)
+    api.SetWindowPos.argtypes = [w.HWND, w.HWND, ctypes.c_int, ctypes.c_int,
+                                 ctypes.c_int, ctypes.c_int, w.UINT]
+    api.SetWindowPos.restype = w.BOOL
+    api.GetAncestor.argtypes = [w.HWND, w.UINT]
+    api.GetAncestor.restype = w.HWND
+    api.GetWindow.argtypes = [w.HWND, w.UINT]
+    api.GetWindow.restype = w.HWND
+    api.GetWindowLongW.argtypes = [w.HWND, ctypes.c_int]
+    api.GetWindowLongW.restype = w.LONG
+    api.SetWindowLongW.argtypes = [w.HWND, ctypes.c_int, w.LONG]
+    api.SetWindowLongW.restype = w.LONG
+    api.GetDpiForWindow.argtypes = [w.HWND]
+    api.GetDpiForWindow.restype = w.UINT
+    api.GetForegroundWindow.restype = w.HWND
+    api.ShowWindow.argtypes = [w.HWND, ctypes.c_int]
+    api.IsIconic.argtypes = [w.HWND]
+    api.IsWindowVisible.argtypes = [w.HWND]
+    api.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    return api
+
+
 def assert_topmost(hwnd: int, user32=None) -> bool:
     """把窗口重新断言为置顶且不抢焦点。失败返回 False 不抛。"""
     if not hwnd:
         return False
     try:
-        if user32 is None:
-            import ctypes
-            user32 = ctypes.windll.user32
-        return bool(user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                                         TOPMOST_FLAGS))
-    except Exception:
+        api = user32 or window_api()
+        return bool(api.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                     TOPMOST_FLAGS))
+    except (OSError, AttributeError, ValueError):
         return False
 
 
@@ -78,6 +103,32 @@ def _first_reason(entry: dict, limit: int = 26) -> str:
     return _trunc(reasons[0], limit) if reasons else ""
 
 
+def _craft_lines(plan: dict, gold: int | None) -> list[str]:
+    if plan["owned"]:
+        return [f"{plan['name']} · 已拥有"]
+    amount = plan["remaining"]
+    price = f"需 {amount} 金" if amount is not None else "价格待确认"
+    if plan.get("estimate"):
+        price = "预计" + price
+    if plan["ready"]:
+        price = "材料已齐，可合成"
+    elif plan["shortfall"]:
+        price += f" · 差 {plan['shortfall']} 金"
+    lines = [f"{plan['name']} · {price}"]
+    part = plan["next"]
+    if part:
+        note = "在售" if part["in_shop"] else "优先找"
+        cost = part["cost"]
+        if cost is not None and gold is not None and cost > gold:
+            note += f" · 差 {cost - gold} 金"
+        lines.append(f"{note} · {part['name']} {cost or '?'} 金")
+    for label, group in (("已有", plan["used"]), ("缺", plan["missing"])):
+        if group:
+            names = [x["name"] + (f"×{x['count']}" if x["count"] > 1 else "") for x in group]
+            lines.append(_trunc(label + " " + "、".join(names), 28))
+    return lines
+
+
 def overlay_text(payload: dict, compact: bool = False) -> str:
     """state_payload -> HUD 文本（纯函数，场景感知）。"""
     state = payload.get("state") or {}
@@ -85,12 +136,28 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
     scene = state.get("scene", "unknown")
     gold = state.get("gold")  # None=未知，显示 ? 且不算差价（v0.2.8）
     lines: list[str] = []
+    craft = rec.get("selected_plan") or rec.get("craft_focus")
+    guide = rec.get("guide") or {}
+
+    def with_game_names(text):
+        for name, alias in guide.get("game_names", {}).items():
+            text = text.replace(name, alias)
+        return text
 
     # 紧凑模式只显示局内此刻需要采取的动作，避免悬浮窗遮挡画面。
     if compact:
         hero = rec.get("hero") or {}
         name = hero.get("name_zh") or "未识别英雄"
+        build = (rec.get("route") or {}).get("build")
+        if build:
+            decision = rec["route"].get("decision") or {}
+            name += "·" + ("自动" if decision.get("style") else "")
+            name += "物理" if build["build"] == "physical" else "法系"
+            if decision.get("pending"):
+                name += "（转型确认中）"
         lines.append(f"{name} · {SCENE_ZH.get(scene, scene)} · 金币 {gold if gold is not None else '?'}")
+        if state.get("lives", -1) >= 0:
+            lines[0] += f" · 生命 {state['lives']}"
         age = state.get("screen_age_sec")
         extract = payload.get("extract", {})
         screen = payload.get("screen", {})
@@ -101,7 +168,13 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
             scene = "unknown"
         elif age is None:
             lines.append("等待首帧 · 双击此处手动选择英雄")
-        if scene == "souvenir":
+        if guide.get("action") and scene in ("souvenir", "augment"):
+            lines.extend([guide["action"], guide["reason"]])
+            if scene == "augment" and not any(state.get("augment_candidates") or []):
+                lines.append("展开后可在「路线」页点选补录")
+            else:
+                lines.append("Ctrl+Alt+1/2/3 补录已识别卡位")
+        elif scene == "souvenir":
             slots = (rec.get("souvenir_compare") or {}).get("slots") or []
             if slots:
                 lines.append("纪念品 " + "  ".join(
@@ -109,7 +182,7 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
                     for slot in slots[:3]))
             else:
                 lines.append("纪念品卡识别中")
-            lines.append("Ctrl+Alt+1/2/3 确认所选卡位")
+            lines.append("选后自动识别 · Ctrl+Alt+1/2/3 补录")
         elif scene == "augment":
             candidates = state.get("augment_candidates") or []
             if any(candidates):
@@ -119,6 +192,19 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
             else:
                 lines.append("强化卡识别中")
             lines.append("Ctrl+Alt+1/2/3 确认所选卡位")
+        elif rec.get("selected_plan"):
+            lines.extend(_craft_lines(craft, gold))
+        elif guide.get("action") and scene in ("shop", "combat"):
+            lines.extend([guide["action"], guide["reason"]])
+            if scene == "combat" and guide["wave"]:
+                lines.extend(["清怪 · " + guide["wave"], "首领 · " + guide["boss"]])
+            else:
+                if guide.get("alternative"):
+                    lines.append(_trunc("路线外 · " + guide["alternative"], 28))
+                if craft and craft.get("missing"):
+                    lines.append(_trunc("缺件 · " + "、".join(x["name"] for x in craft["missing"]), 25))
+        elif craft:
+            lines.extend(_craft_lines(craft, gold))
         elif scene == "shop":
             offers = state.get("shop_offers") or []
             items = rec.get("items") or []
@@ -152,7 +238,11 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
             lines.append(f"路线已锁定 · {route.get('active_route', '')}")
         elif route.get("suggested_route"):
             lines.append("有路线建议 · Ctrl+Alt+L 接受")
-        return "\n".join(lines[:5])
+        held = state.get("owned_souvenirs") or []
+        equipment = rec.get("owned_items") or []
+        if held or equipment:
+            lines.append(_trunc(f"装备 {len(equipment)} · 纪念品 {len(held)} " + "、".join(held), 27))
+        return with_game_names("\n".join(lines[:5]))
 
     # 顶栏：英雄 · 场景 · 金币 · 章节/难度/生命 · 识别新鲜度
     hero = rec.get("hero") or {}
@@ -184,9 +274,20 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
     if unknowns:
         lines.append("未认清: " + "、".join(unknowns[:4]))
 
+    if guide.get("action") and not rec.get("selected_plan"):
+        lines.extend([guide["action"], guide["reason"]])
+    if scene == "combat" and guide.get("wave"):
+        lines.extend(["清怪 · " + guide["wave"], "首领 · " + guide["boss"]])
+
     # 路线锁定状态（v0.2.5）：已锁常驻一行；未锁但有建议时提示
     route = rec.get("route") or {}
-    if route.get("locked"):
+    if route.get("build"):
+        lines.append(f"本局流派 · {route['active_route']} · " + "/".join(route["build"]["skills"]))
+        decision = route.get("decision") or {}
+        if decision.get("style"):
+            signals = decision.get("evidence", {}).get(decision["style"], [])
+            lines.append("自动 · " + "、".join(e["name"] for e in signals[:2]) + " · " + decision["reason"])
+    elif route.get("locked"):
         line = f"路线🔒 {route.get('active_route') or route.get('locked_route')}"
         if route.get("opening_souvenir"):
             line += f" · 开局 {route['opening_souvenir']}"
@@ -260,7 +361,7 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
             lines.append("  等待识别商品…")
         for name in offers[:5 if compact else 12]:
             entry = item_by_name.get(name)
-            mark = "★ " if entry else "  "
+            mark = "★ " if entry and entry.get("in_route", True) else "  "
             cost = (entry or {}).get("cost") or 0
             if cost and gold is not None:
                 afford = "✓买得起" if gold >= cost else f"还差{cost - gold}"
@@ -270,12 +371,17 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
             else:
                 lines.append(f"{mark}{name}（价以游戏内为准）")
 
+    if craft:
+        lines += ["", "装备合成"] + _craft_lines(craft, gold)
+
     # 装备推荐 top5：价格 / 还差多少 / 第一条理由
     if items:
         lines += ["", "下一步装备："]
         for item in items[:3 if compact else 5]:
-            cost = item.get("cost") or 0
-            if cost:
+            cost = (item.get("plan") or {}).get("remaining", item.get("cost"))
+            if cost == 0 and item.get("plan"):
+                money = "材料已齐"
+            elif cost:
                 money = f"{cost}金" + ("" if gold is None else
                                         "✓" if gold >= cost
                                         else f" 差{cost - gold}")
@@ -316,7 +422,7 @@ def overlay_text(payload: dict, compact: bool = False) -> str:
     if board_recs and any(c != "unknown" for c in board.get("cells") or []):
         lines += ["", "开箱顺序：" + " → ".join(
             f"{r['coord']}({r['label']})" for r in board_recs[:6])]
-    return "\n".join(lines)
+    return with_game_names("\n".join(lines))
 
 
 class Overlay:
@@ -346,28 +452,28 @@ class Overlay:
         except tk.TclError:
             pass
         root.geometry(f"{self.width}x300+{x}+{y}")
-        root.configure(bg="#171208")
+        root.configure(bg="#0c151f")
 
-        bar = tk.Frame(root, bg="#171208")
+        bar = tk.Frame(root, bg="#0c151f")
         bar.pack(fill="x", padx=8, pady=(6, 0))
         for label, callback in [("退出", root.destroy), ("隐藏", self._toggle_visible),
-                                ("切换", self._toggle_mode), ("面板", self._open_dashboard)]:
-            tk.Button(bar, text=label, command=callback, bd=0, padx=5,
-                      fg="#d5cab6", bg="#292119", font=("Microsoft YaHei", 9)).pack(side="right")
-        self.title = tk.Label(bar, text="MidwayHud", fg="#e8b64c", bg="#171208",
+                                ("切换", self._toggle_mode), ("网页版", self._open_dashboard)]:
+            tk.Button(bar, text=label, command=callback, bd=0, padx=5, cursor="hand2",
+                      fg="#75e5c6" if label == "网页版" else "#d9e8f4",
+                      bg="#192c3c", font=("Microsoft YaHei", 9)).pack(side="right", padx=1)
+        self.title = tk.Label(bar, text="MidwayHud", fg="#75e5c6", bg="#0c151f",
                               font=("Microsoft YaHei", 12, "bold"), anchor="w")
         self.title.pack(side="left", fill="x", expand=True)
-        self.body = tk.Label(root, text="等待屏幕识别…", fg="#f0e6d6", bg="#171208",
+        self.body = tk.Label(root, text="等待屏幕识别…", fg="#d9e8f4", bg="#0c151f",
                              font=("Microsoft YaHei", 10), anchor="nw",
                              justify="left", wraplength=self.width - 20)
         self.body.pack(fill="both", expand=True, padx=10, pady=6)
-        hint = tk.Label(root, text="Ctrl+Alt+H 显示或隐藏  ·  双击正文开面板",
-                        fg="#b8a888", bg="#171208", font=("Microsoft YaHei", 8))
+        hint = tk.Label(root, text="精简版 · Ctrl+Alt+H 显隐 · 双击打开网页版",
+                        fg="#9eb2c5", bg="#0c151f", font=("Microsoft YaHei", 8))
         hint.pack(fill="x", padx=10, pady=(0, 8))
 
         self._drag = (0, 0)
         self._on_move = on_move
-        self._hwnd: int | None = None
         self._visible = True
         self._hotkey_was_down: dict[int, bool] = {}
         self.capture_excluded = False
@@ -384,21 +490,14 @@ class Overlay:
 
     # ---- Windows 窗口样式 / 置顶 ----
     def _user32(self):
-        import ctypes
-        return ctypes.windll.user32
+        if not hasattr(self, '_api'):
+            self._api = window_api()
+        return self._api
 
     def _get_hwnd(self) -> int | None:
-        if self._hwnd:
-            return self._hwnd
         if os.name != "nt":
             return None
-        try:
-            # overrideredirect 下 winfo_id 是子窗口，顶层 hwnd 在父级
-            hwnd = self._user32().GetParent(self.root.winfo_id())
-            self._hwnd = hwnd or None
-        except Exception:
-            self._hwnd = None
-        return self._hwnd
+        return self._user32().GetAncestor(self.root.winfo_id(), GA_ROOT)
 
     def _apply_window_styles(self) -> None:
         hwnd = self._get_hwnd()
@@ -426,7 +525,7 @@ class Overlay:
             pass
         hwnd = self._get_hwnd()
         if hwnd:
-            assert_topmost(hwnd)
+            assert_topmost(hwnd, self._user32())
 
     def _topmost_loop(self) -> None:
         # 游戏切前台会压掉一次性置顶，每 500ms 重新断言（NOACTIVATE 不抢焦点）
@@ -514,6 +613,11 @@ class Overlay:
 
     def _refresh(self) -> None:
         try:
+            if self.app.show_overlay.is_set():
+                self.app.show_overlay.clear()
+                if not self._visible:
+                    self._toggle_visible()
+                self._assert_topmost()
             text = overlay_text(self.app.hud_payload(), self.compact)
             self.body.configure(text=text)
             self.root.update_idletasks()
@@ -529,4 +633,8 @@ class Overlay:
         self.root.after(500, self._refresh)  # v0.2.9 刷新提速
 
     def run(self) -> None:
-        self.root.mainloop()
+        self.app.overlay_ready = True
+        try:
+            self.root.mainloop()
+        finally:
+            self.app.overlay_ready = False
